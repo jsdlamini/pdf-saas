@@ -6576,8 +6576,14 @@ export default function ResearchStudioPage() {
 
   useEffect(() => {
     // Practical groups now live inside each course (see CourseGroupsPanel in
-    // course-panel.tsx); only the hero-button visibility still loads here.
+    // course-panel.tsx), but the legacy groups dialog is still reachable via
+    // the ?groups=open deep link. Re-load both button visibility and the
+    // caller's group memberships here so a student who opens the dialog before
+    // authenticating still gets `joined: true` (and thus the "My scores"
+    // button) once they sign in — the membership fetch is keyed to the Clerk
+    // userId and would otherwise stay stuck on the pre-auth `joined: false`.
     void loadButtonVisibility();
+    void loadGroups();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSignedIn]);
 

@@ -9,7 +9,7 @@ vi.mock("@/lib/db", () => ({
   ASSISTANT_GROUP_STAFF_BACKFILL: "ASSISTANT_GROUP_STAFF_BACKFILL",
 }));
 
-import { deleteGroupMember, updateGroupMember, ensureAssistantGroupStaffBackfill } from "./groups-store";
+import { deleteGroupMember, updateGroupMember, ensureAssistantGroupStaffBackfill, listGroups } from "./groups-store";
 
 function memberRow(studentId = "123456") {
   return { rows: [{ student_id: studentId }], rowCount: 1 };
@@ -22,6 +22,90 @@ function empty() {
 beforeEach(() => {
   vi.clearAllMocks();
   ensureMigratedMock.mockResolvedValue(undefined);
+});
+
+describe("listGroups", () => {
+  function seedGroupsDb() {
+    dbQueryMock.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT id FROM wiserfiles_courses WHERE code = 'CSC111'")) {
+        return { rows: [{ id: 1 }], rowCount: 1 };
+      }
+      if (sql.startsWith("INSERT INTO wiserfiles_groups")) {
+        return { rows: [], rowCount: 1 };
+      }
+      if (sql === "ASSISTANT_GROUP_STAFF_BACKFILL") {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("SELECT id, name, schedule, capacity") && sql.includes("FROM wiserfiles_groups")) {
+        return {
+          rows: [
+            { id: "group-a", name: "Group A", schedule: "Friday", capacity: 50, session_count: 4, test_count: 1, exam_count: 1, course_id: 1 },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes("COUNT(*)::int") && sql.includes("GROUP BY group_id")) {
+        return { rows: [{ group_id: "group-a", n: 3 }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT group_id FROM wiserfiles_group_members WHERE user_id")) {
+        // The caller is a member of group-a regardless of the course filter.
+        return { rows: [{ group_id: "group-a" }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+  }
+
+  it("keeps `joined` true for a member even when a courseId filter is applied", async () => {
+    seedGroupsDb();
+
+    const groups = await listGroups("student1", 1);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].id).toBe("group-a");
+    expect(groups[0].joined).toBe(true);
+    expect(groups[0].courseId).toBe(1);
+    // The membership query must be scoped to the caller, not to the course.
+    const membershipCalls = dbQueryMock.mock.calls.filter((c) =>
+      String(c[0]).includes("SELECT group_id FROM wiserfiles_group_members WHERE user_id")
+    );
+    expect(membershipCalls).toHaveLength(1);
+    expect(membershipCalls[0][1]).toEqual(["student1"]);
+  });
+
+  it("also returns membership state when no courseId is passed", async () => {
+    seedGroupsDb();
+
+    const groups = await listGroups("student1", null);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0].joined).toBe(true);
+  });
+
+  it("returns `joined: false` for a caller with no membership rows", async () => {
+    seedGroupsDb();
+    dbQueryMock.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT group_id FROM wiserfiles_group_members WHERE user_id")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("SELECT id, name, schedule, capacity") && sql.includes("FROM wiserfiles_groups")) {
+        return {
+          rows: [{ id: "group-a", name: "Group A", schedule: "Friday", capacity: 50, session_count: 4, test_count: 1, exam_count: 1, course_id: 1 }],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes("COUNT(*)::int") && sql.includes("GROUP BY group_id")) {
+        return { rows: [{ group_id: "group-a", n: 3 }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT id FROM wiserfiles_courses WHERE code = 'CSC111'")) {
+        return { rows: [{ id: 1 }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const groups = await listGroups("student1", 1);
+
+    expect(groups[0].joined).toBe(false);
+  });
 });
 
 describe("ensureAssistantGroupStaffBackfill", () => {
