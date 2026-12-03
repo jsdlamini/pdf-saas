@@ -113,7 +113,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
   const [editSchedule, setEditSchedule] = useState("");
   const [editCapacity, setEditCapacity] = useState("50");
   const [editSessionCount, setEditSessionCount] = useState("4");
-  const [editTestCount, setEditTestCount] = useState("1");
+  const [editTestCount, setEditTestCount] = useState("3");
   const [editExamCount, setEditExamCount] = useState("1");
   const [editError, setEditError] = useState("");
 
@@ -439,7 +439,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
           schedule: editSchedule,
           capacity: Number(editCapacity) || 50,
           sessionCount: Number(editSessionCount) || 4,
-          testCount: Number(editTestCount) || 1,
+          testCount: Number(editTestCount) || 3,
           examCount: Number(editExamCount) || 1,
         }),
       });
@@ -462,7 +462,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
     setEditSchedule("");
     setEditCapacity("50");
     setEditSessionCount("4");
-    setEditTestCount("1");
+    setEditTestCount("3");
     setEditExamCount("1");
     setEditError("");
     setCreateOpen(true);
@@ -483,7 +483,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
           schedule: editSchedule,
           capacity: Number(editCapacity) || 50,
           sessionCount: Number(editSessionCount) || 4,
-          testCount: Number(editTestCount) || 1,
+          testCount: Number(editTestCount) || 3,
           examCount: Number(editExamCount) || 1,
         }),
       });

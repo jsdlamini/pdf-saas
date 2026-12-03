@@ -105,7 +105,7 @@ export async function POST(request: Request) {
       schedule: typeof body.schedule === "string" ? body.schedule : "",
       capacity: typeof body.capacity === "number" ? body.capacity : 50,
       sessionCount: typeof body.sessionCount === "number" ? body.sessionCount : 4,
-      testCount: typeof body.testCount === "number" ? body.testCount : 1,
+      testCount: typeof body.testCount === "number" ? body.testCount : 3,
       examCount: typeof body.examCount === "number" ? body.examCount : 1,
       courseId,
     });
@@ -131,7 +131,7 @@ export async function POST(request: Request) {
       schedule: typeof body.schedule === "string" ? body.schedule : "",
       capacity: typeof body.capacity === "number" ? body.capacity : 50,
       sessionCount: typeof body.sessionCount === "number" ? body.sessionCount : 4,
-      testCount: typeof body.testCount === "number" ? body.testCount : 1,
+      testCount: typeof body.testCount === "number" ? body.testCount : 3,
       examCount: typeof body.examCount === "number" ? body.examCount : 1,
     });
     if (!ok) return jsonError("Group not found.", 404);
