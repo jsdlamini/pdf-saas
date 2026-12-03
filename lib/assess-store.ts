@@ -1,6 +1,7 @@
 import { db, ensureMigrated } from "@/lib/db";
 import { DEFAULT_SESSION_COUNT, DEFAULT_TEST_COUNT, DEFAULT_EXAM_COUNT } from "@/lib/groups";
-import { getStudentMarksVisibility, isSessionVisible, type MarksKind } from "@/lib/student-marks-visibility";
+import { getStudentMarksVisibility, isCaVisible, isSessionVisible, type MarksKind } from "@/lib/student-marks-visibility";
+import { computeContinuousAssessment } from "@/lib/assessment-ca";
 
 export type AssessKind = "practical" | "test" | "exam";
 
@@ -410,11 +411,15 @@ export type StudentScoreRow = {
 /** A student's own practical + test scores (never the exam), keyed by the
  *  student number so one account can never see another student's marks.
  *  Sessions hidden by the admin's student-marks visibility setting are
- *  omitted entirely (see lib/student-marks-visibility.ts). */
+ *  omitted entirely (see lib/student-marks-visibility.ts).
+ *
+ *  Also returns the computed Continuous Assessment (CA) summary, derived from
+ *  ALL practical + test marks (missing = 0). It is null when the admin has
+ *  hidden the CA column via the same visibility setting. */
 export async function getStudentScores(
   groupId: string,
   studentNumber: string
-): Promise<{ practicals: StudentScoreRow[]; tests: StudentScoreRow[] }> {
+): Promise<{ practicals: StudentScoreRow[]; tests: StudentScoreRow[]; ca: number | null }> {
   await ensureItems(groupId);
   const visibility = await getStudentMarksVisibility();
 
@@ -449,8 +454,17 @@ export async function getStudentScores(
     score: markMap.get(x.id) ?? null,
   });
 
+  // CA is derived from the full set of practical/test items (before the
+  // visibility filter) so hiding one session never silently changes the
+  // summary; the admin's hiddenCa toggle alone decides whether to show it.
+  const ca = computeContinuousAssessment(
+    items.rows.filter((x) => x.kind === "test").map((x) => markMap.get(x.id as number) ?? null),
+    items.rows.filter((x) => x.kind === "practical").map((x) => markMap.get(x.id as number) ?? null)
+  );
+
   return {
     practicals: visibleItems.filter((x) => x.kind === "practical").map((x) => toRow(x as { id: number; title: string; max_marks: number })),
     tests: visibleItems.filter((x) => x.kind === "test").map((x) => toRow(x as { id: number; title: string; max_marks: number })),
+    ca: isCaVisible(visibility) ? ca : null,
   };
 }

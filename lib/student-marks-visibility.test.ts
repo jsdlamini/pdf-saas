@@ -12,6 +12,7 @@ import {
   DEFAULT_STUDENT_MARKS_VISIBILITY,
   STUDENT_MARKS_VISIBILITY_KEY,
   getStudentMarksVisibility,
+  isCaVisible,
   isSessionVisible,
   listAssessmentSessions,
   type StudentMarksVisibility,
@@ -26,6 +27,7 @@ describe("isSessionVisible", () => {
   const config: StudentMarksVisibility = {
     hiddenKinds: ["practical"],
     hiddenSessions: [{ kind: "test", order: 2 }],
+    hiddenCa: false,
   };
 
   it("hides a whole hidden kind", () => {
@@ -42,10 +44,18 @@ describe("isSessionVisible", () => {
   });
 });
 
+describe("isCaVisible", () => {
+  it("shows the CA column unless hiddenCa is set", () => {
+    expect(isCaVisible({ hiddenKinds: [], hiddenSessions: [], hiddenCa: false })).toBe(true);
+    expect(isCaVisible({ hiddenKinds: [], hiddenSessions: [], hiddenCa: true })).toBe(false);
+  });
+});
+
 describe("defaults", () => {
   it("are safe: nothing hidden by default", () => {
     expect(DEFAULT_STUDENT_MARKS_VISIBILITY.hiddenKinds).toEqual([]);
     expect(DEFAULT_STUDENT_MARKS_VISIBILITY.hiddenSessions).toEqual([]);
+    expect(DEFAULT_STUDENT_MARKS_VISIBILITY.hiddenCa).toBe(false);
   });
 });
 
@@ -74,7 +84,26 @@ describe("getStudentMarksVisibility", () => {
     expect(await getStudentMarksVisibility()).toEqual({
       hiddenKinds: ["test"],
       hiddenSessions: [{ kind: "practical", order: 3 }],
+      hiddenCa: false,
     });
+  });
+
+  it("parses hiddenCa and defaults it to false when absent", async () => {
+    dbQueryMock.mockResolvedValue({
+      rows: [
+        {
+          value: JSON.stringify({ hiddenKinds: [], hiddenSessions: [], hiddenCa: true }),
+        },
+      ],
+      rowCount: 1,
+    });
+    expect((await getStudentMarksVisibility()).hiddenCa).toBe(true);
+
+    dbQueryMock.mockResolvedValue({
+      rows: [{ value: JSON.stringify({ hiddenKinds: [], hiddenSessions: [] }) }],
+      rowCount: 1,
+    });
+    expect((await getStudentMarksVisibility()).hiddenCa).toBe(false);
   });
 
   it("falls back to defaults on invalid JSON", async () => {
