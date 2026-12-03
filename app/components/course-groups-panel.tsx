@@ -335,8 +335,9 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
   }
 
   function openEditStudent(st: AssessData["students"][number]) {
-    if (!assessGroupId || assessGroupId === CLASS_ASSESS_GROUP) return;
-    setEditStudent({ groupId: assessGroupId, userId: st.userId });
+    const groupId = assessGroupId === CLASS_ASSESS_GROUP ? st.groupId : assessGroupId;
+    if (!groupId) return;
+    setEditStudent({ groupId, userId: st.userId });
     setEditStudentName(st.name);
     setEditStudentSurname(st.surname);
     setEditStudentId(st.studentId);
@@ -382,8 +383,9 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
   }
 
   function openDeleteStudent(st: AssessData["students"][number]) {
-    if (!assessGroupId || assessGroupId === CLASS_ASSESS_GROUP) return;
-    setDeleteStudent({ groupId: assessGroupId, userId: st.userId, name: st.name, surname: st.surname, studentId: st.studentId });
+    const groupId = assessGroupId === CLASS_ASSESS_GROUP ? st.groupId : assessGroupId;
+    if (!groupId) return;
+    setDeleteStudent({ groupId, userId: st.userId, name: st.name, surname: st.surname, studentId: st.studentId });
     setDeleteStudentError("");
   }
 
@@ -949,7 +951,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
                             <td className="studio-assess-student">
                               <span>{st.name} {st.surname}</span>
                               <span className="studio-assess-sid">{st.group ? `${st.group} · ` : ""}{st.studentId}{st.programme ? ` · ${st.programme}` : ""}</span>
-                              {isAdmin && assessGroupId !== CLASS_ASSESS_GROUP ? (
+                              {isAdmin ? (
                                 <span style={{ display: "inline-flex", gap: 4, marginTop: 4 }}>
                                   {(!buttons || buttons.editStudent) ? (
                                     <button

@@ -1556,7 +1556,7 @@ export default function ResearchStudioPage() {
   const [groupsIsAssistant, setGroupsIsAssistant] = useState(false);
   const [assessGroupOpen, setAssessGroupOpen] = useState<string | null>(null);
   const [assessData, setAssessData] = useState<{
-    students: { userId: string; name: string; surname: string; studentId: string; programme: string; group?: string }[];
+    students: { userId: string; name: string; surname: string; studentId: string; programme: string; group?: string; groupId?: string }[];
     practicals: { id: number; title: string; maxMarks: number }[];
     tests: { id: number; title: string; maxMarks: number }[];
     exams: { id: number; title: string; maxMarks: number }[];
@@ -6873,9 +6873,10 @@ export default function ResearchStudioPage() {
     void saveSingleMark(itemId, studentId, score);
   }
 
-  function openEditStudent(st: { userId: string; name: string; surname: string; studentId: string; programme: string }) {
-    if (!assessGroupOpen || assessGroupOpen === CLASS_ASSESS_GROUP) return;
-    setEditStudent({ groupId: assessGroupOpen, userId: st.userId });
+  function openEditStudent(st: { userId: string; name: string; surname: string; studentId: string; programme: string; groupId?: string }) {
+    const groupId = assessGroupOpen === CLASS_ASSESS_GROUP ? st.groupId : assessGroupOpen;
+    if (!groupId) return;
+    setEditStudent({ groupId, userId: st.userId });
     setEditStudentName(st.name);
     setEditStudentSurname(st.surname);
     setEditStudentId(st.studentId);
@@ -6940,10 +6941,11 @@ export default function ResearchStudioPage() {
     }
   }
 
-  function openDeleteStudent(st: { userId: string; name: string; surname: string; studentId: string; programme: string }) {
-    if (!assessGroupOpen || assessGroupOpen === CLASS_ASSESS_GROUP) return;
+  function openDeleteStudent(st: { userId: string; name: string; surname: string; studentId: string; programme: string; groupId?: string }) {
+    const groupId = assessGroupOpen === CLASS_ASSESS_GROUP ? st.groupId : assessGroupOpen;
+    if (!groupId) return;
     setDeleteStudent({
-      groupId: assessGroupOpen,
+      groupId,
       userId: st.userId,
       name: st.name,
       surname: st.surname,
@@ -8014,7 +8016,7 @@ export default function ResearchStudioPage() {
                               <td className="studio-assess-student">
                                 <span>{st.name} {st.surname}</span>
                                 <span className="studio-assess-sid">{st.group ? `${st.group} · ` : ""}{st.studentId}{st.programme ? ` · ${st.programme}` : ""}</span>
-                                {groupsIsAdmin && assessGroupOpen !== CLASS_ASSESS_GROUP ? (
+                                {groupsIsAdmin ? (
                                   <span style={{ display: "inline-flex", gap: 4, marginTop: 4 }}>
                                     {(!buttonVisibility || buttonVisibility.editStudent) ? (
                                       <button
