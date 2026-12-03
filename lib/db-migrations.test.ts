@@ -45,6 +45,19 @@ describe("MIGRATIONS regression guards", () => {
     }
   });
 
+  it("bumps existing groups' test_count from 1 to 3 so ensureItems adds Test 2/3", () => {
+    const bump = MIGRATIONS.find(
+      (sql) =>
+        sql.includes("UPDATE wiserfiles_groups") &&
+        sql.includes("SET test_count = 3") &&
+        sql.includes("WHERE test_count = 1"),
+    );
+    expect(bump).toBeDefined();
+    // A WHERE-scoped data UPDATE is re-run-safe: the second run matches no rows.
+    expect(bump).not.toMatch(/DROP COLUMN/i);
+    expect(bump).not.toMatch(/DO UPDATE/i);
+  });
+
   it("backfills assistant group-staff from course enrollments, idempotently", () => {
     const backfill = MIGRATIONS.find(
       (sql) =>

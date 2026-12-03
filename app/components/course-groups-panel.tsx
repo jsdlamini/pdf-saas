@@ -31,6 +31,7 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { CLASS_ASSESS_GROUP, VALID_PROGRAMMES } from "@/lib/groups";
+import { filterAssessStudents } from "@/lib/assess-filter";
 
 type GroupItem = {
   id: string;
@@ -113,7 +114,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
   const [editSchedule, setEditSchedule] = useState("");
   const [editCapacity, setEditCapacity] = useState("50");
   const [editSessionCount, setEditSessionCount] = useState("4");
-  const [editTestCount, setEditTestCount] = useState("1");
+  const [editTestCount, setEditTestCount] = useState("3");
   const [editExamCount, setEditExamCount] = useState("1");
   const [editError, setEditError] = useState("");
 
@@ -439,7 +440,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
           schedule: editSchedule,
           capacity: Number(editCapacity) || 50,
           sessionCount: Number(editSessionCount) || 4,
-          testCount: Number(editTestCount) || 1,
+          testCount: Number(editTestCount) || 3,
           examCount: Number(editExamCount) || 1,
         }),
       });
@@ -462,7 +463,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
     setEditSchedule("");
     setEditCapacity("50");
     setEditSessionCount("4");
-    setEditTestCount("1");
+    setEditTestCount("3");
     setEditExamCount("1");
     setEditError("");
     setCreateOpen(true);
@@ -483,7 +484,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
           schedule: editSchedule,
           capacity: Number(editCapacity) || 50,
           sessionCount: Number(editSessionCount) || 4,
-          testCount: Number(editTestCount) || 1,
+          testCount: Number(editTestCount) || 3,
           examCount: Number(editExamCount) || 1,
         }),
       });
@@ -915,12 +916,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
                       ? assessData.exams
                       : [...assessData.practicals, ...assessData.tests, ...assessData.exams];
               const markMap = new Map(assessData.marks.map((m) => [`${m.itemId}:${m.studentId}`, m.score]));
-              const q = assessSearch.trim().toLowerCase();
-              const filtered = q
-                ? assessData.students.filter((st) =>
-                    `${st.name} ${st.surname} ${st.studentId} ${st.programme}`.toLowerCase().includes(q)
-                  )
-                : assessData.students;
+              const filtered = filterAssessStudents(assessData.students, assessSearch);
               return (
                 <>
                   <div className="studio-assess-toolbar">

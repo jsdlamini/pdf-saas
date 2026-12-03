@@ -407,6 +407,10 @@ export const MIGRATIONS: string[] = [
   `ALTER TABLE wiserfiles_groups ADD COLUMN IF NOT EXISTS session_count INTEGER NOT NULL DEFAULT 4`,
   `ALTER TABLE wiserfiles_groups ADD COLUMN IF NOT EXISTS test_count INTEGER NOT NULL DEFAULT 1`,
   `ALTER TABLE wiserfiles_groups ADD COLUMN IF NOT EXISTS exam_count INTEGER NOT NULL DEFAULT 1`,
+  // Bump the default test count 1 → 3 for groups that already exist (new
+  // groups are seeded with DEFAULT_TEST_COUNT = 3). The WHERE scope makes the
+  // re-run a no-op and leaves teacher-customised counts untouched.
+  `UPDATE wiserfiles_groups SET test_count = 3 WHERE test_count = 1`,
   `CREATE TABLE IF NOT EXISTS wiserfiles_group_members (
     user_id TEXT NOT NULL,
     group_id TEXT NOT NULL,
