@@ -268,6 +268,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
     setAssessData(null);
     setAssessNotice("");
     setAssessType("all");
+    setAssessSearch("");
     try {
       const qs = groupId === CLASS_ASSESS_GROUP
         ? `/api/groups/assess?group=${encodeURIComponent(groupId)}&courseId=${courseId}`
