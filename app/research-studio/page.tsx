@@ -22,6 +22,7 @@ import { loadJson, persistJson, removeJson } from "@/lib/json-storage";
 import { mergeAssetContents, unrecoverableAssetPaths, isBinaryAssetPath } from "@/lib/project-assets";
 import { renderPdfFirstPagePreview } from "@/lib/transforms/rasterize";
 import { CLASS_ASSESS_GROUP, VALID_PROGRAMMES } from "@/lib/groups";
+import { filterAssessStudents } from "@/lib/assess-filter";
 import { classifyUpload, joinUploadPath } from "@/lib/project-upload";
 import { Button } from "@/components/ui/button";
 import {
@@ -7980,12 +7981,7 @@ export default function ResearchStudioPage() {
                         ? assessData.exams
                         : [...assessData.practicals, ...assessData.tests, ...assessData.exams];
                 const markMap = new Map(assessData.marks.map((m) => [`${m.itemId}:${m.studentId}`, m.score]));
-                const q = assessSearch.trim().toLowerCase();
-                const filtered = q
-                  ? assessData.students.filter((st) =>
-                      `${st.name} ${st.surname} ${st.studentId} ${st.programme}`.toLowerCase().includes(q)
-                    )
-                  : assessData.students;
+                const filtered = filterAssessStudents(assessData.students, assessSearch);
                 return (
                   <>
                     <div className="studio-assess-toolbar">

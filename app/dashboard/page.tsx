@@ -628,6 +628,9 @@ export default function DashboardPage() {
           {/* Studio Button Visibility */}
           <ButtonVisibilitySettings />
 
+          {/* Student Marks Visibility */}
+          <StudentMarksVisibilitySettings />
+
           {/* Lecturer Email Domains */}
           <LecturerEmailDomainsSettings />
 
@@ -1202,6 +1205,150 @@ function ButtonVisibilitySettings() {
                 ))}
               </tr>
             ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+type MarksVisibilityConfigShape = {
+  hiddenKinds: string[];
+  hiddenSessions: { kind: string; order: number }[];
+};
+
+type MarksSession = { order: number; title: string };
+
+function StudentMarksVisibilitySettings() {
+  const [config, setConfig] = useState<MarksVisibilityConfigShape | null>(null);
+  const [sessions, setSessions] = useState<{ practicals: MarksSession[]; tests: MarksSession[] }>({
+    practicals: [],
+    tests: [],
+  });
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    fetch("/api/student-marks-visibility")
+      .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+      .then((d) => {
+        if (d.config) setConfig(d.config);
+        setSessions({ practicals: d.practicals || [], tests: d.tests || [] });
+      })
+      .catch(() => { /* best-effort */ });
+  }, []);
+
+  const kindHidden = (kind: "practical" | "test") => config?.hiddenKinds.includes(kind) ?? false;
+  const sessionHidden = (kind: "practical" | "test", order: number) => {
+    if (kindHidden(kind)) return true;
+    return config?.hiddenSessions.some((s) => s.kind === kind && s.order === order) ?? false;
+  };
+
+  function toggleKind(kind: "practical" | "test") {
+    setConfig((cur) => {
+      if (!cur) return cur;
+      const hiddenKinds = cur.hiddenKinds.includes(kind)
+        ? cur.hiddenKinds.filter((k) => k !== kind)
+        : [...cur.hiddenKinds, kind];
+      return { ...cur, hiddenKinds };
+    });
+  }
+
+  function toggleSession(kind: "practical" | "test", order: number) {
+    setConfig((cur) => {
+      if (!cur) return cur;
+      const already = cur.hiddenSessions.some((s) => s.kind === kind && s.order === order);
+      const hiddenSessions = already
+        ? cur.hiddenSessions.filter((s) => !(s.kind === kind && s.order === order))
+        : [...cur.hiddenSessions, { kind, order }];
+      return { ...cur, hiddenSessions };
+    });
+  }
+
+  async function save() {
+    if (!config) return;
+    setSaving(true);
+    setNotice("");
+    try {
+      const r = await fetch("/api/student-marks-visibility", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ config }),
+      });
+      if (!r.ok) throw new Error();
+      setNotice("Saved.");
+    } catch {
+      setNotice("Couldn't save.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!config) return null;
+
+  const renderKindRows = (kind: "practical" | "test", label: string, items: MarksSession[]) => (
+    <>
+      <tr className="border-b border-slate-100">
+        <td className="py-2.5 pr-4 text-slate-700 font-medium">{label}</td>
+        <td className="py-2.5 pr-4">
+          <input
+            type="checkbox"
+            checked={!kindHidden(kind)}
+            onChange={() => toggleKind(kind)}
+            className="h-4 w-4 accent-cyan-700"
+            aria-label={`Show all ${kind}s`}
+          />
+        </td>
+      </tr>
+      {items.map((s) => (
+        <tr key={`${kind}-${s.order}`} className="border-b border-slate-100">
+          <td className="py-2.5 pr-4 pl-5 text-slate-500">{s.title}</td>
+          <td className="py-2.5 pr-4">
+            <input
+              type="checkbox"
+              checked={!sessionHidden(kind, s.order)}
+              disabled={kindHidden(kind)}
+              onChange={() => toggleSession(kind, s.order)}
+              className="h-4 w-4 accent-cyan-700 disabled:opacity-40"
+              aria-label={`Show ${s.title}`}
+            />
+          </td>
+        </tr>
+      ))}
+    </>
+  );
+
+  return (
+    <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
+      <div className="flex items-center justify-between mb-1">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Student Marks Visibility</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Choose which practical and test marks students can see in their &quot;My scores&quot; view.
+            Examinations are always released separately.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={saving}
+          className="rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-800 disabled:opacity-50"
+        >
+          {saving ? "Saving…" : "Save"}
+        </button>
+      </div>
+      {notice ? <p className="text-xs text-emerald-600">{notice}</p> : null}
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-[0.1em] text-slate-500">
+              <th className="py-2 pr-4 font-semibold">Assessment</th>
+              <th className="py-2 pr-4 font-semibold">Visible to students</th>
+            </tr>
+          </thead>
+          <tbody>
+            {renderKindRows("practical", "All practicals", sessions.practicals)}
+            {renderKindRows("test", "All tests", sessions.tests)}
           </tbody>
         </table>
       </div>
