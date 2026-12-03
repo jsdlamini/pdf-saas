@@ -6807,6 +6807,7 @@ export default function ResearchStudioPage() {
     setAssessData(null);
     setAssessNotice("");
     setAssessType("all");
+    setAssessSearch("");
     try {
       const res = await fetch(`/api/groups/assess?group=${encodeURIComponent(groupId)}`);
       if (!res.ok) throw new Error();
