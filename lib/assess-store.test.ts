@@ -1,9 +1,69 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const dbQueryMock = vi.hoisted(() => vi.fn());
+const ensureMigratedMock = vi.hoisted(() => vi.fn());
+
+vi.mock("@/lib/db", () => ({
+  db: { query: dbQueryMock },
+  ensureMigrated: ensureMigratedMock,
+}));
+
 import {
   decodeClassItemId,
   encodeClassItemId,
+  getStudentScores,
   resolveClassMarks,
 } from "./assess-store";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  ensureMigratedMock.mockResolvedValue(undefined);
+});
+
+describe("getStudentScores", () => {
+  it("returns a course-scoped group member's marks keyed by student number", async () => {
+    dbQueryMock.mockImplementation(async (sql: string) => {
+      if (sql.includes("session_count, test_count, exam_count FROM wiserfiles_groups")) {
+        return { rows: [{ session_count: 1, test_count: 1, exam_count: 0 }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT id, kind FROM wiserfiles_group_sessions")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical" },
+            { id: 21, kind: "test" },
+          ],
+          rowCount: 2,
+        };
+      }
+      if (sql.includes("kind IN ('practical', 'test')")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical", title: "Practical 1", max_marks: 10 },
+            { id: 21, kind: "test", title: "Test 1", max_marks: 10 },
+          ],
+          rowCount: 2,
+        };
+      }
+      if (sql.includes("JOIN wiserfiles_group_sessions s ON s.id = m.session_id")) {
+        return { rows: [{ session_id: 21, score: 7 }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const scores = await getStudentScores("group-a", "202705214");
+
+    expect(scores).toEqual({
+      practicals: [{ id: 11, title: "Practical 1", maxMarks: 10, score: null }],
+      tests: [{ id: 21, title: "Test 1", maxMarks: 10, score: 7 }],
+    });
+    // Marks must be scoped to the group + student number (not the account),
+    // and the exam is never included.
+    const marksCall = dbQueryMock.mock.calls.find((c) =>
+      String(c[0]).includes("JOIN wiserfiles_group_sessions s ON s.id = m.session_id")
+    );
+    expect(marksCall?.[1]).toEqual(["group-a", "202705214"]);
+  });
+});
 
 describe("encodeClassItemId / decodeClassItemId", () => {
   it("round-trips every kind and order", () => {
