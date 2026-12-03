@@ -31,6 +31,7 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { CLASS_ASSESS_GROUP, VALID_PROGRAMMES } from "@/lib/groups";
+import { filterAssessStudents } from "@/lib/assess-filter";
 
 type GroupItem = {
   id: string;
@@ -915,12 +916,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
                       ? assessData.exams
                       : [...assessData.practicals, ...assessData.tests, ...assessData.exams];
               const markMap = new Map(assessData.marks.map((m) => [`${m.itemId}:${m.studentId}`, m.score]));
-              const q = assessSearch.trim().toLowerCase();
-              const filtered = q
-                ? assessData.students.filter((st) =>
-                    `${st.name} ${st.surname} ${st.studentId} ${st.programme}`.toLowerCase().includes(q)
-                  )
-                : assessData.students;
+              const filtered = filterAssessStudents(assessData.students, assessSearch);
               return (
                 <>
                   <div className="studio-assess-toolbar">
