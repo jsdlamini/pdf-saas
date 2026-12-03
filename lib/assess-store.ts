@@ -1,5 +1,6 @@
 import { db, ensureMigrated } from "@/lib/db";
 import { DEFAULT_SESSION_COUNT, DEFAULT_TEST_COUNT, DEFAULT_EXAM_COUNT } from "@/lib/groups";
+import { getStudentMarksVisibility, isSessionVisible, type MarksKind } from "@/lib/student-marks-visibility";
 
 export type AssessKind = "practical" | "test" | "exam";
 
@@ -407,19 +408,25 @@ export type StudentScoreRow = {
 };
 
 /** A student's own practical + test scores (never the exam), keyed by the
- *  student number so one account can never see another student's marks. */
+ *  student number so one account can never see another student's marks.
+ *  Sessions hidden by the admin's student-marks visibility setting are
+ *  omitted entirely (see lib/student-marks-visibility.ts). */
 export async function getStudentScores(
   groupId: string,
   studentNumber: string
 ): Promise<{ practicals: StudentScoreRow[]; tests: StudentScoreRow[] }> {
   await ensureItems(groupId);
+  const visibility = await getStudentMarksVisibility();
 
   const items = await db.query(
-    `SELECT id, kind, title, max_marks
+    `SELECT id, kind, title, max_marks, sort_order
      FROM wiserfiles_group_sessions
      WHERE group_id = $1 AND kind IN ('practical', 'test')
      ORDER BY kind ASC, sort_order ASC, id ASC`,
     [groupId]
+  );
+  const visibleItems = items.rows.filter((x) =>
+    isSessionVisible(x.kind as MarksKind, x.sort_order as number, visibility)
   );
   const marks = await db.query(
     `SELECT m.session_id, m.score
@@ -443,7 +450,7 @@ export async function getStudentScores(
   });
 
   return {
-    practicals: items.rows.filter((x) => x.kind === "practical").map((x) => toRow(x as { id: number; title: string; max_marks: number })),
-    tests: items.rows.filter((x) => x.kind === "test").map((x) => toRow(x as { id: number; title: string; max_marks: number })),
+    practicals: visibleItems.filter((x) => x.kind === "practical").map((x) => toRow(x as { id: number; title: string; max_marks: number })),
+    tests: visibleItems.filter((x) => x.kind === "test").map((x) => toRow(x as { id: number; title: string; max_marks: number })),
   };
 }

@@ -83,6 +83,8 @@ Admin student editing: `app/api/groups/route.ts` `POST { action: "update-member"
 
 Admin student deletion: same route/dialog, `action: "delete-member"` via `deleteGroupMember` in `lib/groups-store.ts` — deletes only the one `wiserfiles_group_members (user_id, group_id)` row, that group's `wiserfiles_assessment_marks` rows for the student number (sessions scoped by group), and the `wiserfiles_group_switch_log` rows for that user/student number. Never the Clerk account or other memberships sharing it. A "Delete" button (with confirm dialog) sits beside Edit.
 
+Student marks visibility: the admin dashboard Settings tab (`StudentMarksVisibilitySettings` in `app/dashboard/page.tsx`) toggles which practical/test marks students see in their "My scores" view. Config lives in `wiserfiles_settings` under `student_marks_visibility` (`lib/student-marks-visibility.ts`: `hiddenKinds` + `hiddenSessions` keyed by kind+sort_order; defaults all-visible). `getStudentScores` in `lib/assess-store.ts` applies the filter; the exam is always excluded from student scores. Backed by `app/api/student-marks-visibility/route.ts` (admin-only via `requireDashboardAccess`).
+
 ### Shared client/server contract
 `lib/ocr.ts` holds constants used by BOTH the browser and the API route: `MAX_OCR_UPLOAD_BYTES` (1 GB) and `OCR_LANGUAGE_OPTIONS` / `SUPPORTED_OCR_LANGUAGES`. The upload-size and language validations are enforced client-side (in `ToolWorkbench`) and re-checked server-side as a backstop. Adding an OCR language requires updating `OCR_LANGUAGE_OPTIONS` here AND installing the matching `tesseract-ocr-*` package in the `Dockerfile`.
 
