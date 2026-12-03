@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { CLASS_ASSESS_GROUP, VALID_PROGRAMMES } from "@/lib/groups";
 import { filterAssessStudents } from "@/lib/assess-filter";
+import { capTest3, computeContinuousAssessment, formatCa, TEST3_CAP } from "@/lib/assessment-ca";
 
 type GroupItem = {
   id: string;
@@ -96,6 +97,7 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
   const [scoresData, setScoresData] = useState<{
     practicals: { id: number; title: string; maxMarks: number; score: number | null }[];
     tests: { id: number; title: string; maxMarks: number; score: number | null }[];
+    ca: number | null;
   } | null>(null);
   const [scoresNotice, setScoresNotice] = useState("");
 
@@ -872,6 +874,14 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
                             </td>
                           </tr>
                         ))}
+                        {scoresData.ca != null ? (
+                          <tr>
+                            <td style={{ fontWeight: 700 }}>Continuous Assessment (CA)</td>
+                            <td style={{ textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                              {formatCa(scoresData.ca)}
+                            </td>
+                          </tr>
+                        ) : null}
                         {rows.length === 0 ? (
                           <tr><td colSpan={2}>No practicals or tests for this group yet.</td></tr>
                         ) : null}
@@ -909,16 +919,30 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
             {!assessData ? (
               <p style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>{assessNotice || "Loading…"}</p>
             ) : (() => {
+              const practicalCols = assessData.practicals;
+              const testCols = assessData.tests;
+              const examCols = assessData.exams;
               const columns =
                 assessType === "practicals"
-                  ? assessData.practicals
+                  ? practicalCols
                   : assessType === "tests"
-                    ? assessData.tests
+                    ? testCols
                     : assessType === "exams"
-                      ? assessData.exams
-                      : [...assessData.practicals, ...assessData.tests, ...assessData.exams];
+                      ? examCols
+                      : [...practicalCols, ...testCols, ...examCols];
+              // Derived (read-only) columns — Test 3 capped + CA — appear only
+              // in the full "All" sheet, between tests and the exam.
+              const showDerived = assessType === "all";
               const markMap = new Map(assessData.marks.map((m) => [`${m.itemId}:${m.studentId}`, m.score]));
               const filtered = filterAssessStudents(assessData.students, assessSearch);
+              const caFor = (st: (typeof filtered)[number]) =>
+                computeContinuousAssessment(
+                  testCols.map((t) => markMap.get(`${t.id}:${st.studentId}`) ?? null),
+                  practicalCols.map((p) => markMap.get(`${p.id}:${st.studentId}`) ?? null)
+                );
+              const totalCols = showDerived
+                ? 1 + practicalCols.length + testCols.length + (testCols.length >= 3 ? 1 : 0) + 1 + examCols.length
+                : columns.length + 1;
               return (
                 <>
                   <div className="studio-assess-toolbar">
@@ -940,9 +964,34 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
                       <thead>
                         <tr>
                           <th>Student</th>
-                          {columns.map((s) => (
-                            <th key={s.id} title={`Max ${s.maxMarks} marks`}>{s.title}</th>
-                          ))}
+                          {showDerived ? (
+                            <>
+                              {practicalCols.map((s) => (
+                                <th key={s.id} title={`Max ${s.maxMarks} marks`}>{s.title}</th>
+                              ))}
+                              {testCols.flatMap((s, i) => {
+                                const cells = [
+                                  <th key={s.id} title={`Max ${s.maxMarks} marks`}>{s.title}</th>,
+                                ];
+                                if (i === 2) {
+                                  cells.push(
+                                    <th key={`${s.id}-capped`} title={`Capped at ${TEST3_CAP} marks`}>
+                                      Test 3 capped
+                                    </th>
+                                  );
+                                }
+                                return cells;
+                              })}
+                              <th title="Continuous assessment: 0.6 × best 2 of 3 tests (Test 3 capped at 50) + 0.4 × average of practicals">CA</th>
+                              {examCols.map((s) => (
+                                <th key={s.id} title={`Max ${s.maxMarks} marks`}>{s.title}</th>
+                              ))}
+                            </>
+                          ) : (
+                            columns.map((s) => (
+                              <th key={s.id} title={`Max ${s.maxMarks} marks`}>{s.title}</th>
+                            ))
+                          )}
                         </tr>
                       </thead>
                       <tbody>
@@ -980,28 +1029,49 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
                                 </span>
                               ) : null}
                             </td>
-                            {columns.map((s) => {
-                              const val = markMap.get(`${s.id}:${st.studentId}`);
+                            {(() => {
+                              const renderInput = (s: { id: number; maxMarks: number }) => {
+                                const val = markMap.get(`${s.id}:${st.studentId}`);
+                                return (
+                                  <td key={s.id}>
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      max={s.maxMarks}
+                                      value={val == null ? "" : String(val)}
+                                      // eslint-disable-next-line react-hooks/refs
+                                      onChange={(e) => setMark(s.id, st.studentId, e.target.value)}
+                                      // eslint-disable-next-line react-hooks/refs
+                                      onBlur={(e) => blurMark(s.id, st.studentId, e.target.value)}
+                                      className="studio-assess-input"
+                                    />
+                                  </td>
+                                );
+                              };
+                              if (!showDerived) return columns.map(renderInput);
                               return (
-                                <td key={s.id}>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    max={s.maxMarks}
-                                    value={val == null ? "" : String(val)}
-                                    // eslint-disable-next-line react-hooks/refs
-                                    onChange={(e) => setMark(s.id, st.studentId, e.target.value)}
-                                    // eslint-disable-next-line react-hooks/refs
-                                    onBlur={(e) => blurMark(s.id, st.studentId, e.target.value)}
-                                    className="studio-assess-input"
-                                  />
-                                </td>
+                                <>
+                                  {practicalCols.map(renderInput)}
+                                  {testCols.flatMap((s, i) => {
+                                    const cells = [renderInput(s)];
+                                    if (i === 2) {
+                                      cells.push(
+                                        <td key={`${s.id}-capped`} className="studio-assess-derived">
+                                          {formatCa(capTest3(markMap.get(`${s.id}:${st.studentId}`) ?? null))}
+                                        </td>
+                                      );
+                                    }
+                                    return cells;
+                                  })}
+                                  <td className="studio-assess-derived">{formatCa(caFor(st))}</td>
+                                  {examCols.map(renderInput)}
+                                </>
                               );
-                            })}
+                            })()}
                           </tr>
                         ))}
                         {filtered.length === 0 ? (
-                          <tr><td colSpan={columns.length + 1} className="studio-assess-student">No students match.</td></tr>
+                          <tr><td colSpan={totalCols} className="studio-assess-student">No students match.</td></tr>
                         ) : null}
                       </tbody>
                     </table>

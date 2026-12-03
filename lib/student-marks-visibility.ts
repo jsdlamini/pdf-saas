@@ -9,6 +9,7 @@ import { db, ensureMigrated } from "@/lib/db";
 //   - hiddenKinds: hide every session of a kind (e.g. all practicals).
 //   - hiddenSessions: hide one specific session (e.g. Test 3 while it is
 //     still being marked), addressed by kind + sort_order.
+//   - hiddenCa: hide the computed Continuous Assessment (CA) summary row.
 //
 // Defaults are safe: nothing hidden. The exam is intentionally absent from the
 // student scores endpoint (see getStudentScores) and is not part of this
@@ -21,6 +22,7 @@ export type HiddenSession = { kind: MarksKind; order: number };
 export type StudentMarksVisibility = {
   hiddenKinds: MarksKind[];
   hiddenSessions: HiddenSession[];
+  hiddenCa: boolean;
 };
 
 export const STUDENT_MARKS_VISIBILITY_KEY = "student_marks_visibility";
@@ -28,6 +30,7 @@ export const STUDENT_MARKS_VISIBILITY_KEY = "student_marks_visibility";
 export const DEFAULT_STUDENT_MARKS_VISIBILITY: StudentMarksVisibility = {
   hiddenKinds: [],
   hiddenSessions: [],
+  hiddenCa: false,
 };
 
 const KINDS: MarksKind[] = ["practical", "test", "exam"];
@@ -51,6 +54,7 @@ export async function getStudentMarksVisibility(): Promise<StudentMarksVisibilit
               Boolean(s) && KINDS.includes(s.kind) && typeof s.order === "number"
           )
         : [],
+      hiddenCa: parsed.hiddenCa === true,
     };
   } catch {
     return DEFAULT_STUDENT_MARKS_VISIBILITY;
@@ -74,6 +78,10 @@ export function isSessionVisible(
   if (config.hiddenKinds.includes(kind)) return false;
   if (config.hiddenSessions.some((s) => s.kind === kind && s.order === order)) return false;
   return true;
+}
+
+export function isCaVisible(config: StudentMarksVisibility): boolean {
+  return !config.hiddenCa;
 }
 
 export type AssessmentSessionList = {

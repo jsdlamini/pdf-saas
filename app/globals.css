@@ -2322,6 +2322,12 @@ body[data-studio-editor="true"] footer {
   color: #111827;
   font-size: 12px;
 }
+.studio-assess-table td.studio-assess-derived {
+  background: #f9fafb;
+  color: #111827;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 
 .studio-search {
   width: 100%;

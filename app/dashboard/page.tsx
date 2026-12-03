@@ -1215,6 +1215,7 @@ function ButtonVisibilitySettings() {
 type MarksVisibilityConfigShape = {
   hiddenKinds: string[];
   hiddenSessions: { kind: string; order: number }[];
+  hiddenCa: boolean;
 };
 
 type MarksSession = { order: number; title: string };
@@ -1263,6 +1264,10 @@ function StudentMarksVisibilitySettings() {
         : [...cur.hiddenSessions, { kind, order }];
       return { ...cur, hiddenSessions };
     });
+  }
+
+  function toggleCa() {
+    setConfig((cur) => (cur ? { ...cur, hiddenCa: !cur.hiddenCa } : cur));
   }
 
   async function save() {
@@ -1349,6 +1354,18 @@ function StudentMarksVisibilitySettings() {
           <tbody>
             {renderKindRows("practical", "All practicals", sessions.practicals)}
             {renderKindRows("test", "All tests", sessions.tests)}
+            <tr className="border-b border-slate-100">
+              <td className="py-2.5 pr-4 text-slate-700 font-medium">Continuous Assessment (CA)</td>
+              <td className="py-2.5 pr-4">
+                <input
+                  type="checkbox"
+                  checked={!config.hiddenCa}
+                  onChange={() => toggleCa()}
+                  className="h-4 w-4 accent-cyan-700"
+                  aria-label="Show Continuous Assessment (CA)"
+                />
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
