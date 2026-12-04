@@ -1,7 +1,14 @@
 import { db, ensureMigrated } from "@/lib/db";
 import { DEFAULT_SESSION_COUNT, DEFAULT_TEST_COUNT, DEFAULT_EXAM_COUNT } from "@/lib/groups";
-import { getStudentMarksVisibility, isCaVisible, isSessionVisible, type MarksKind } from "@/lib/student-marks-visibility";
-import { computeContinuousAssessment } from "@/lib/assessment-ca";
+import {
+  getStudentMarksVisibility,
+  isCaVisible,
+  isExamVisible,
+  isSessionVisible,
+  isTest3CappedVisible,
+  type MarksKind,
+} from "@/lib/student-marks-visibility";
+import { capTest3, computeContinuousAssessment } from "@/lib/assessment-ca";
 
 export type AssessKind = "practical" | "test" | "exam";
 
@@ -408,25 +415,32 @@ export type StudentScoreRow = {
   score: number | null;
 };
 
-/** A student's own practical + test scores (never the exam), keyed by the
- *  student number so one account can never see another student's marks.
- *  Sessions hidden by the admin's student-marks visibility setting are
- *  omitted entirely (see lib/student-marks-visibility.ts).
+/** A student's own scores, keyed by the student number so one account can
+ *  never see another student's marks. Sessions hidden by the admin's
+ *  student-marks visibility setting are omitted entirely (see
+ *  lib/student-marks-visibility.ts).
  *
- *  Also returns the computed Continuous Assessment (CA) summary, derived from
- *  ALL practical + test marks (missing = 0). It is null when the admin has
- *  hidden the CA column via the same visibility setting. */
+ *  Returns practicals, tests, the derived "Test 3 capped" value, exam marks,
+ *  and the computed Continuous Assessment (CA) summary. "Test 3 capped" and
+ *  CA are null when hidden by the admin; exam marks default to hidden unless
+ *  the admin explicitly enables them. */
 export async function getStudentScores(
   groupId: string,
   studentNumber: string
-): Promise<{ practicals: StudentScoreRow[]; tests: StudentScoreRow[]; ca: number | null }> {
+): Promise<{
+  practicals: StudentScoreRow[];
+  tests: StudentScoreRow[];
+  test3Capped: number | null;
+  exams: StudentScoreRow[];
+  ca: number | null;
+}> {
   await ensureItems(groupId);
   const visibility = await getStudentMarksVisibility();
 
   const items = await db.query(
     `SELECT id, kind, title, max_marks, sort_order
      FROM wiserfiles_group_sessions
-     WHERE group_id = $1 AND kind IN ('practical', 'test')
+     WHERE group_id = $1 AND kind IN ('practical', 'test', 'exam')
      ORDER BY kind ASC, sort_order ASC, id ASC`,
     [groupId]
   );
@@ -462,9 +476,27 @@ export async function getStudentScores(
     items.rows.filter((x) => x.kind === "practical").map((x) => markMap.get(x.id as number) ?? null)
   );
 
+  // "Test 3 capped" only exists when the group actually has a Test 3 item;
+  // otherwise there is nothing to cap, so it stays null.
+  const test3Item = items.rows.find((x) => x.kind === "test" && (x.sort_order as number) === 3);
+  const test3Capped =
+    isTest3CappedVisible(visibility) && test3Item
+      ? capTest3(markMap.get(test3Item.id as number) ?? null)
+      : null;
+
+  // Exam marks are their own release switch (hidden by default); the
+  // practical/test kind/session toggles do not apply to them.
+  const exams = isExamVisible(visibility)
+    ? items.rows
+        .filter((x) => x.kind === "exam")
+        .map((x) => toRow(x as { id: number; title: string; max_marks: number }))
+    : [];
+
   return {
     practicals: visibleItems.filter((x) => x.kind === "practical").map((x) => toRow(x as { id: number; title: string; max_marks: number })),
     tests: visibleItems.filter((x) => x.kind === "test").map((x) => toRow(x as { id: number; title: string; max_marks: number })),
+    test3Capped,
+    exams,
     ca: isCaVisible(visibility) ? ca : null,
   };
 }

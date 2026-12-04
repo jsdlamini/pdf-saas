@@ -1216,6 +1216,8 @@ type MarksVisibilityConfigShape = {
   hiddenKinds: string[];
   hiddenSessions: { kind: string; order: number }[];
   hiddenCa: boolean;
+  hiddenTest3Capped: boolean;
+  hiddenExam: boolean;
 };
 
 type MarksSession = { order: number; title: string };
@@ -1268,6 +1270,14 @@ function StudentMarksVisibilitySettings() {
 
   function toggleCa() {
     setConfig((cur) => (cur ? { ...cur, hiddenCa: !cur.hiddenCa } : cur));
+  }
+
+  function toggleTest3Capped() {
+    setConfig((cur) => (cur ? { ...cur, hiddenTest3Capped: !cur.hiddenTest3Capped } : cur));
+  }
+
+  function toggleExam() {
+    setConfig((cur) => (cur ? { ...cur, hiddenExam: !cur.hiddenExam } : cur));
   }
 
   async function save() {
@@ -1329,8 +1339,8 @@ function StudentMarksVisibilitySettings() {
         <div>
           <h2 className="text-base font-semibold text-slate-900">Student Marks Visibility</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Choose which practical and test marks students can see in their &quot;My scores&quot; view.
-            Examinations are always released separately.
+            Choose which practical, test, derived, and exam marks students can see in their
+            &quot;My scores&quot; view.
           </p>
         </div>
         <button
@@ -1355,6 +1365,18 @@ function StudentMarksVisibilitySettings() {
             {renderKindRows("practical", "All practicals", sessions.practicals)}
             {renderKindRows("test", "All tests", sessions.tests)}
             <tr className="border-b border-slate-100">
+              <td className="py-2.5 pr-4 text-slate-700 font-medium">Test 3 capped</td>
+              <td className="py-2.5 pr-4">
+                <input
+                  type="checkbox"
+                  checked={!config.hiddenTest3Capped}
+                  onChange={() => toggleTest3Capped()}
+                  className="h-4 w-4 accent-cyan-700"
+                  aria-label="Show Test 3 capped"
+                />
+              </td>
+            </tr>
+            <tr className="border-b border-slate-100">
               <td className="py-2.5 pr-4 text-slate-700 font-medium">Continuous Assessment (CA)</td>
               <td className="py-2.5 pr-4">
                 <input
@@ -1363,6 +1385,18 @@ function StudentMarksVisibilitySettings() {
                   onChange={() => toggleCa()}
                   className="h-4 w-4 accent-cyan-700"
                   aria-label="Show Continuous Assessment (CA)"
+                />
+              </td>
+            </tr>
+            <tr className="border-b border-slate-100">
+              <td className="py-2.5 pr-4 text-slate-700 font-medium">Exam</td>
+              <td className="py-2.5 pr-4">
+                <input
+                  type="checkbox"
+                  checked={!config.hiddenExam}
+                  onChange={() => toggleExam()}
+                  className="h-4 w-4 accent-cyan-700"
+                  aria-label="Show Exam marks"
                 />
               </td>
             </tr>

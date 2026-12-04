@@ -9,8 +9,9 @@ function jsonError(message: string, status: number) {
   return Response.json({ error: message }, { status });
 }
 
-// A student's own practical + test scores for a group they have joined.
-// The exam is intentionally excluded.
+// A student's own scores for a group they have joined. Exam marks are
+// included only when the admin's student-marks visibility setting releases
+// them (hidden by default).
 export async function GET(request: Request) {
   const { userId } = await auth();
   if (!userId) return jsonError("Sign in required.", 401);

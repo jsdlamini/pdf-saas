@@ -1571,6 +1571,8 @@ export default function ResearchStudioPage() {
   const [scoresData, setScoresData] = useState<{
     practicals: { id: number; title: string; maxMarks: number; score: number | null }[];
     tests: { id: number; title: string; maxMarks: number; score: number | null }[];
+    test3Capped: number | null;
+    exams: { id: number; title: string; maxMarks: number; score: number | null }[];
     ca: number | null;
   } | null>(null);
   const [scoresNotice, setScoresNotice] = useState("");
@@ -7993,6 +7995,7 @@ export default function ResearchStudioPage() {
                 const showDerived = assessType === "all";
                 const markMap = new Map(assessData.marks.map((m) => [`${m.itemId}:${m.studentId}`, m.score]));
                 const filtered = filterAssessStudents(assessData.students, assessSearch);
+                const searching = assessSearch.trim().length > 0;
                 const caFor = (st: (typeof filtered)[number]) =>
                   computeContinuousAssessment(
                     testCols.map((t) => markMap.get(`${t.id}:${st.studentId}`) ?? null),
@@ -8054,7 +8057,7 @@ export default function ResearchStudioPage() {
                         </thead>
                         <tbody>
                           {filtered.map((st) => (
-                            <tr key={st.userId}>
+                            <tr key={st.userId} className={searching ? "studio-assess-match" : undefined}>
                               <td className="studio-assess-student">
                                 <span>{st.name} {st.surname}</span>
                                 <span className="studio-assess-sid">{st.group ? `${st.group} · ` : ""}{st.studentId}{st.programme ? ` · ${st.programme}` : ""}</span>
@@ -8126,7 +8129,7 @@ export default function ResearchStudioPage() {
                           ))}
                           {filtered.length === 0 ? (
                             <tr>
-                              <td colSpan={totalCols} className="studio-assess-student">No students match.</td>
+                              <td colSpan={totalCols} className="studio-assess-empty">No students match your search.</td>
                             </tr>
                           ) : null}
                         </tbody>
@@ -8214,7 +8217,7 @@ export default function ResearchStudioPage() {
             <DialogContent className="sm:max-w-xl">
               <DialogHeader>
                 <DialogTitle>My scores — {groups.find((g) => g.id === scoresGroupOpen)?.name || "group"}</DialogTitle>
-                <DialogDescription>Your practical and test marks. Examinations are released separately.</DialogDescription>
+                <DialogDescription>Your practical, test, and exam marks, as released by your course staff.</DialogDescription>
               </DialogHeader>
               {!scoresData ? (
                 <p style={{ fontSize: 12, color: "var(--text-muted, #64748b)" }}>{scoresNotice || "Loading…"}</p>
@@ -8225,6 +8228,11 @@ export default function ResearchStudioPage() {
                 ];
                 const total = rows.reduce((a, s) => a + (s.score ?? 0), 0);
                 const maxTotal = rows.reduce((a, s) => a + s.maxMarks, 0);
+                const isEmpty =
+                  rows.length === 0 &&
+                  scoresData.exams.length === 0 &&
+                  scoresData.ca == null &&
+                  scoresData.test3Capped == null;
                 return (
                   <div className="space-y-4">
                     <div className="studio-scores-scroll">
@@ -8244,6 +8252,14 @@ export default function ResearchStudioPage() {
                               </td>
                             </tr>
                           ))}
+                          {scoresData.test3Capped != null ? (
+                            <tr>
+                              <td style={{ fontWeight: 700 }}>Test 3 capped</td>
+                              <td style={{ textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                                {formatCa(scoresData.test3Capped)}
+                              </td>
+                            </tr>
+                          ) : null}
                           {scoresData.ca != null ? (
                             <tr>
                               <td style={{ fontWeight: 700 }}>Continuous Assessment (CA)</td>
@@ -8252,9 +8268,17 @@ export default function ResearchStudioPage() {
                               </td>
                             </tr>
                           ) : null}
-                          {rows.length === 0 ? (
+                          {scoresData.exams.map((s) => (
+                            <tr key={`exam-${s.id}`}>
+                              <td>{s.title}</td>
+                              <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                                {s.score == null ? "—" : `${s.score} / ${s.maxMarks}`}
+                              </td>
+                            </tr>
+                          ))}
+                          {isEmpty ? (
                             <tr>
-                              <td colSpan={2}>No practicals or tests for this group yet.</td>
+                              <td colSpan={2}>No marks have been released for this group yet.</td>
                             </tr>
                           ) : null}
                         </tbody>

@@ -35,7 +35,7 @@ describe("getStudentScores", () => {
           rowCount: 2,
         };
       }
-      if (sql.includes("kind IN ('practical', 'test')")) {
+      if (sql.includes("kind IN ('practical', 'test', 'exam')")) {
         return {
           rows: [
             { id: 11, kind: "practical", title: "Practical 1", max_marks: 10, sort_order: 1 },
@@ -55,10 +55,12 @@ describe("getStudentScores", () => {
     expect(scores).toEqual({
       practicals: [{ id: 11, title: "Practical 1", maxMarks: 10, score: null }],
       tests: [{ id: 21, title: "Test 1", maxMarks: 10, score: 7 }],
+      test3Capped: null,
+      exams: [],
       ca: 4.2,
     });
     // Marks must be scoped to the group + student number (not the account),
-    // and the exam is never included.
+    // and the exam stays hidden by default.
     const marksCall = dbQueryMock.mock.calls.find((c) =>
       String(c[0]).includes("JOIN wiserfiles_group_sessions s ON s.id = m.session_id")
     );
@@ -94,7 +96,7 @@ describe("getStudentScores", () => {
           rowCount: 4,
         };
       }
-      if (sql.includes("kind IN ('practical', 'test')")) {
+      if (sql.includes("kind IN ('practical', 'test', 'exam')")) {
         return {
           rows: [
             { id: 11, kind: "practical", title: "Practical 1", max_marks: 10, sort_order: 1 },
@@ -119,6 +121,8 @@ describe("getStudentScores", () => {
         { id: 21, title: "Test 1", maxMarks: 10, score: null },
         { id: 23, title: "Test 3", maxMarks: 10, score: null },
       ],
+      test3Capped: 0,
+      exams: [],
       ca: 2.1,
     });
   });
@@ -142,7 +146,7 @@ describe("getStudentScores", () => {
           rowCount: 7,
         };
       }
-      if (sql.includes("kind IN ('practical', 'test')")) {
+      if (sql.includes("kind IN ('practical', 'test', 'exam')")) {
         return {
           rows: [
             { id: 11, kind: "practical", title: "Practical 1", max_marks: 10, sort_order: 1 },
@@ -204,7 +208,7 @@ describe("getStudentScores", () => {
           rowCount: 2,
         };
       }
-      if (sql.includes("kind IN ('practical', 'test')")) {
+      if (sql.includes("kind IN ('practical', 'test', 'exam')")) {
         return {
           rows: [
             { id: 11, kind: "practical", title: "Practical 1", max_marks: 10, sort_order: 1 },
@@ -222,6 +226,107 @@ describe("getStudentScores", () => {
     const scores = await getStudentScores("group-a", "202705214");
 
     expect(scores.ca).toBeNull();
+  });
+
+  it("includes exam marks only when the admin releases them", async () => {
+    dbQueryMock.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT value FROM wiserfiles_settings")) {
+        return {
+          rows: [{ value: JSON.stringify({ hiddenKinds: [], hiddenSessions: [], hiddenExam: false }) }],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes("session_count, test_count, exam_count FROM wiserfiles_groups")) {
+        return { rows: [{ session_count: 1, test_count: 1, exam_count: 1 }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT id, kind FROM wiserfiles_group_sessions")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical" },
+            { id: 21, kind: "test" },
+            { id: 31, kind: "exam" },
+          ],
+          rowCount: 3,
+        };
+      }
+      if (sql.includes("kind IN ('practical', 'test', 'exam')")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical", title: "Practical 1", max_marks: 10, sort_order: 1 },
+            { id: 21, kind: "test", title: "Test 1", max_marks: 10, sort_order: 1 },
+            { id: 31, kind: "exam", title: "Exam 1", max_marks: 100, sort_order: 1 },
+          ],
+          rowCount: 3,
+        };
+      }
+      if (sql.includes("JOIN wiserfiles_group_sessions s ON s.id = m.session_id")) {
+        return {
+          rows: [
+            { session_id: 21, score: 7 },
+            { session_id: 31, score: 62 },
+          ],
+          rowCount: 2,
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const scores = await getStudentScores("group-a", "202705214");
+
+    expect(scores.exams).toEqual([{ id: 31, title: "Exam 1", maxMarks: 100, score: 62 }]);
+    expect(scores.ca).not.toBeNull();
+  });
+
+  it("hides Test 3 capped when the admin disables it", async () => {
+    dbQueryMock.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT value FROM wiserfiles_settings")) {
+        return {
+          rows: [
+            {
+              value: JSON.stringify({
+                hiddenKinds: [],
+                hiddenSessions: [],
+                hiddenTest3Capped: true,
+              }),
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes("session_count, test_count, exam_count FROM wiserfiles_groups")) {
+        return { rows: [{ session_count: 1, test_count: 3, exam_count: 0 }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT id, kind FROM wiserfiles_group_sessions")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical" },
+            { id: 21, kind: "test" },
+            { id: 22, kind: "test" },
+            { id: 23, kind: "test" },
+          ],
+          rowCount: 4,
+        };
+      }
+      if (sql.includes("kind IN ('practical', 'test', 'exam')")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical", title: "Practical 1", max_marks: 10, sort_order: 1 },
+            { id: 21, kind: "test", title: "Test 1", max_marks: 10, sort_order: 1 },
+            { id: 22, kind: "test", title: "Test 2", max_marks: 10, sort_order: 2 },
+            { id: 23, kind: "test", title: "Test 3", max_marks: 10, sort_order: 3 },
+          ],
+          rowCount: 4,
+        };
+      }
+      if (sql.includes("JOIN wiserfiles_group_sessions s ON s.id = m.session_id")) {
+        return { rows: [{ session_id: 23, score: 90 }], rowCount: 1 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const scores = await getStudentScores("group-a", "202705214");
+
+    expect(scores.test3Capped).toBeNull();
   });
 });
 
