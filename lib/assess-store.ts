@@ -29,6 +29,21 @@ export type AssessItem = {
 
 export type AssessMark = { itemId: number; studentId: string; score: number | null };
 
+/** Assessment rows are keyed by the student number (marks use `student_id`),
+ *  so a duplicate membership — the same student number joined under a second
+ *  account, or a group switch whose cleanup never ran — must never render the
+ *  same student twice. Keep the first row per student number, falling back to
+ *  the account id for rows with an empty student number. */
+function uniqueStudents<T extends { studentId: string; userId: string }>(students: T[]): T[] {
+  const seen = new Set<string>();
+  return students.filter((st) => {
+    const key = st.studentId.trim() ? `sid:${st.studentId}` : `uid:${st.userId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 const KIND_BASE: Record<AssessKind, number> = {
   practical: 1000,
   test: 2000,
@@ -120,13 +135,15 @@ export async function getAssessment(groupId: string) {
   })) as AssessItem[];
 
   return {
-    students: members.rows.map((x) => ({
-      userId: x.user_id as string,
-      name: x.name as string,
-      surname: x.surname as string,
-      studentId: x.student_id as string,
-      programme: x.programme as string,
-    })) as AssessStudent[],
+    students: uniqueStudents(
+      members.rows.map((x) => ({
+        userId: x.user_id as string,
+        name: x.name as string,
+        surname: x.surname as string,
+        studentId: x.student_id as string,
+        programme: x.programme as string,
+      })) as AssessStudent[]
+    ),
     practicals: itemRows.filter((i) => i.kind === "practical"),
     tests: itemRows.filter((i) => i.kind === "test"),
     exams: itemRows.filter((i) => i.kind === "exam"),
@@ -214,15 +231,17 @@ export async function getAssessmentForClass(courseId: number) {
   });
 
   return {
-    students: members.rows.map((x) => ({
-      userId: x.user_id as string,
-      name: x.name as string,
-      surname: x.surname as string,
-      studentId: x.student_id as string,
-      programme: x.programme as string,
-      group: x.group_name as string,
-      groupId: x.group_id as string,
-    })),
+    students: uniqueStudents(
+      members.rows.map((x) => ({
+        userId: x.user_id as string,
+        name: x.name as string,
+        surname: x.surname as string,
+        studentId: x.student_id as string,
+        programme: x.programme as string,
+        group: x.group_name as string,
+        groupId: x.group_id as string,
+      }))
+    ),
     practicals: columns.filter((c) => c.kind === "practical").map(toItem),
     tests: columns.filter((c) => c.kind === "test").map(toItem),
     exams: columns.filter((c) => c.kind === "exam").map(toItem),
