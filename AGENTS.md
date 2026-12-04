@@ -75,7 +75,7 @@ Next.js 16 middleware convention is `proxy.ts` (the `middleware.ts` convention i
 - Staff assignment: `wiserfiles_group_staff (group_id, user_id, role)` with `role` teacher|assistant. An assistant/lecturer may assess ONLY their assigned groups (admin assesses everything); enforced in `app/api/groups/assess/route.ts` + `assess/export/route.ts`. Whole-class assess stays admin-only and is course-scoped (pass `courseId`). PDF/Excel `group=all` exports are course-scoped via `getRosterWithMarks(null, courseId)`.
 
 ### Practical-group assessment
-`app/api/groups/assess/route.ts` + `lib/assess-store.ts` back the per-group "Assess" dialog in `course-groups-panel.tsx`. The route supports per-group (`?group=<id>`) and whole-class (`?group=__all__`, the `CLASS_ASSESS_GROUP` sentinel in `lib/groups.ts`) modes. Whole-class is admin-only and course-scoped. Whole-class returns the same `assessData` shape (students/practicals/tests/exams/marks) but addresses columns by deterministic virtual ids (`encodeClassItemId`/`decodeClassItemId` in `lib/assess-store.ts`); `saveAssessmentForClass(marks, courseId)` resolves each student's virtual id to their own group's session before upserting.
+`app/api/groups/assess/route.ts` + `lib/assess-store.ts` back the per-group "Assess" dialog in `course-groups-panel.tsx`. The route supports per-group (`?group=<id>`) and whole-class (`?group=__all__`, the `CLASS_ASSESS_GROUP` sentinel in `lib/groups.ts`) modes. Whole-class is admin-only and course-scoped. Whole-class returns the same `assessData` shape (students/practicals/tests/exams/marks) but addresses columns by deterministic virtual ids (`encodeClassItemId`/`decodeClassItemId` in `lib/assess-store.ts`); `saveAssessmentForClass(marks, courseId)` resolves each student's virtual id to their own group's session before upserting. `getAssessment`/`getAssessmentForClass` dedupe students by student number (`uniqueStudents` in `lib/assess-store.ts`), so a duplicate membership row (same student number under a second account, or a switch whose cleanup never ran) never renders the same student twice.
 
 The assessment sheet's full "All" view also shows two derived, read-only columns inserted between tests and the exam: "Test 3 capped" (= `min(Test 3, 50)`) and CA (Continuous Assessment). Both are computed on the fly from current marks in `app/components/course-groups-panel.tsx` and `app/research-studio/page.tsx` (never stored); the formula lives in `lib/assessment-ca.ts` (`CA = 0.6 × best 2 of [T1, T2, min(T3, 50)] + 0.4 × practical average`, missing marks = 0).
 
@@ -98,6 +98,7 @@ OCR requires `ocrmypdf`, `tesseract-ocr` (+ per-language packs), `ghostscript`, 
 ## Notes
 - `tmp-tests/` contains throwaway manual test artifacts (sample PDFs, captured response headers), not part of the automated suite.
 - `app/.env` and `app/.env.local` exist but env files are gitignored; do not commit secrets.
+- `public/sw.js` is network-first for pages + `/_next/static` (offline falls back to cache) and its `CACHE_NAME` must be bumped on every deploy (currently `wiserfiles-v2`); a fixed name + stale-while-revalidate was what kept serving stale bundles after deploys. Registration is `/sw.js` in `app/layout.tsx`.
 
 ## Research Studio Code Mode
 - The Research Studio (`app/research-studio/page.tsx`) supports three editor modes: `"latex"`, `"python"`, `"cpp"`.

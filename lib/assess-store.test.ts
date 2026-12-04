@@ -11,6 +11,8 @@ vi.mock("@/lib/db", () => ({
 import {
   decodeClassItemId,
   encodeClassItemId,
+  getAssessment,
+  getAssessmentForClass,
   getStudentScores,
   resolveClassMarks,
 } from "./assess-store";
@@ -381,5 +383,143 @@ describe("resolveClassMarks", () => {
     expect(resolveClassMarks(marks, groupByStudent, sessionByKey)).toEqual([
       { sessionId: 11, studentId: "S001", score: 5 },
     ]);
+  });
+});
+
+describe("getAssessment / getAssessmentForClass student de-duplication", () => {
+  it("renders a per-group student once even when duplicate membership rows exist", async () => {
+    dbQueryMock.mockImplementation(async (sql: string) => {
+      if (sql.includes("session_count, test_count, exam_count FROM wiserfiles_groups")) {
+        return { rows: [{ session_count: 1, test_count: 1, exam_count: 1 }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT id, kind FROM wiserfiles_group_sessions")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical" },
+            { id: 21, kind: "test" },
+            { id: 31, kind: "exam" },
+          ],
+          rowCount: 3,
+        };
+      }
+      if (sql.includes("FROM wiserfiles_group_members")) {
+        return {
+          rows: [
+            { user_id: "u1", name: "Thembinkosi", surname: "Mncina", student_id: "202707515", programme: "BSc" },
+            { user_id: "u2", name: "Thembinkosi", surname: "Mncina", student_id: "202707515", programme: "BSc" },
+          ],
+          rowCount: 2,
+        };
+      }
+      if (sql.includes("SELECT id, kind, title, max_marks FROM wiserfiles_group_sessions")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical", title: "Practical 1", max_marks: 10 },
+            { id: 21, kind: "test", title: "Test 1", max_marks: 10 },
+            { id: 31, kind: "exam", title: "Exam 1", max_marks: 10 },
+          ],
+          rowCount: 3,
+        };
+      }
+      if (sql.includes("JOIN wiserfiles_group_sessions s ON s.id = m.session_id")) {
+        return { rows: [], rowCount: 0 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const data = await getAssessment("group-b");
+
+    expect(data.students).toHaveLength(1);
+    expect(data.students[0]).toMatchObject({ studentId: "202707515", userId: "u1" });
+  });
+
+  it("renders a whole-class student once even when duplicate membership rows exist", async () => {
+    dbQueryMock.mockImplementation(async (sql: string) => {
+      if (sql.includes("SELECT id FROM wiserfiles_groups WHERE course_id")) {
+        return { rows: [{ id: "group-b" }], rowCount: 1 };
+      }
+      if (sql.includes("session_count, test_count, exam_count FROM wiserfiles_groups")) {
+        return { rows: [{ session_count: 1, test_count: 1, exam_count: 1 }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT id, kind FROM wiserfiles_group_sessions")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical" },
+            { id: 21, kind: "test" },
+            { id: 31, kind: "exam" },
+          ],
+          rowCount: 3,
+        };
+      }
+      if (sql.includes("FROM wiserfiles_group_members m")) {
+        return {
+          rows: [
+            { user_id: "u1", name: "Thembinkosi", surname: "Mncina", student_id: "202707515", programme: "BSc", group_id: "group-b", group_name: "Group B" },
+            { user_id: "u2", name: "Thembinkosi", surname: "Mncina", student_id: "202707515", programme: "BSc", group_id: "group-b", group_name: "Group B" },
+          ],
+          rowCount: 2,
+        };
+      }
+      if (sql.includes("MAX(s.title) AS title")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("SELECT s.group_id, s.kind, s.sort_order, s.id")) {
+        return { rows: [], rowCount: 0 };
+      }
+      if (sql.includes("SELECT student_id, session_id, score FROM wiserfiles_assessment_marks")) {
+        return { rows: [], rowCount: 0 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const data = await getAssessmentForClass(1);
+
+    expect(data.students).toHaveLength(1);
+    expect(data.students[0]).toMatchObject({ studentId: "202707515", group: "Group B" });
+  });
+
+  it("keeps distinct accounts with an empty student number separate", async () => {
+    dbQueryMock.mockImplementation(async (sql: string) => {
+      if (sql.includes("session_count, test_count, exam_count FROM wiserfiles_groups")) {
+        return { rows: [{ session_count: 1, test_count: 1, exam_count: 1 }], rowCount: 1 };
+      }
+      if (sql.includes("SELECT id, kind FROM wiserfiles_group_sessions")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical" },
+            { id: 21, kind: "test" },
+            { id: 31, kind: "exam" },
+          ],
+          rowCount: 3,
+        };
+      }
+      if (sql.includes("FROM wiserfiles_group_members")) {
+        return {
+          rows: [
+            { user_id: "u1", name: "A", surname: "One", student_id: "", programme: "" },
+            { user_id: "u2", name: "B", surname: "Two", student_id: "", programme: "" },
+          ],
+          rowCount: 2,
+        };
+      }
+      if (sql.includes("SELECT id, kind, title, max_marks FROM wiserfiles_group_sessions")) {
+        return {
+          rows: [
+            { id: 11, kind: "practical", title: "Practical 1", max_marks: 10 },
+            { id: 21, kind: "test", title: "Test 1", max_marks: 10 },
+            { id: 31, kind: "exam", title: "Exam 1", max_marks: 10 },
+          ],
+          rowCount: 3,
+        };
+      }
+      if (sql.includes("JOIN wiserfiles_group_sessions s ON s.id = m.session_id")) {
+        return { rows: [], rowCount: 0 };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const data = await getAssessment("group-b");
+
+    expect(data.students).toHaveLength(2);
   });
 });

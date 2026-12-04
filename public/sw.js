@@ -1,5 +1,7 @@
-// WiserFiles Service Worker — caches app shell for offline access
-const CACHE_NAME = "wiserfiles-v1";
+// WiserFiles Service Worker — caches the app shell for offline access.
+// Bump CACHE_NAME on every deploy so existing clients drop the old cache
+// (activate deletes anything that isn't the current name).
+const CACHE_NAME = "wiserfiles-v2";
 
 const APP_SHELL = [
   "/",
@@ -31,29 +33,32 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  // Only handle GET requests
+  // Only handle same-origin GET requests.
   if (event.request.method !== "GET") return;
 
-  // Don't cache API requests or Clerk auth
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Never cache API requests or Clerk auth.
   if (url.pathname.startsWith("/api/")) return;
   if (url.pathname.includes("clerk")) return;
 
+  // Network-first: always fetch fresh pages and /_next/static JS/CSS so a
+  // deploy's new bundles are picked up on the next normal reload. Only fall
+  // back to the cache when the network is unavailable (offline), so a stale
+  // page/JS chunk is never served while we have connectivity.
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      // Stale-while-revalidate: return cached first, update cache in background
-      const fetched = fetch(event.request).then((response) => {
-        if (!response || response.status !== 200 || response.type !== "basic") {
-          return response;
+    fetch(event.request)
+      .then((response) => {
+        // Cache successful same-origin responses for offline use.
+        if (response && response.status === 200 && response.type === "basic") {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, clone);
+          });
         }
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, clone);
-        });
         return response;
-      }).catch(() => cached); // Offline fallback
-
-      return cached || fetched;
-    })
+      })
+      .catch(() => caches.match(event.request))
   );
 });
