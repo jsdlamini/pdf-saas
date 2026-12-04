@@ -1,14 +1,14 @@
 import { auth } from "@clerk/nextjs/server";
 import { getUserRole } from "@/lib/user-roles";
 import { getGroupRecord } from "@/lib/groups-store";
-import { getRosterWithMarks, type RosterColumn, type RosterMarkRow } from "@/lib/assess-store";
+import { buildMarksSheetTable, getRosterWithMarks, type RosterColumn, type RosterMarkRow } from "@/lib/assess-store";
 import { db } from "@/lib/db";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const fmt = (score: number | null) => (score == null ? "—" : String(score));
+const fmt = (score: number | null) => String(score ?? 0);
 
 export async function GET(request: Request) {
   const { userId } = await auth();
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     const title = course
       ? `${course.code} — ${course.title} — Assessment Marks Sheet`
       : "Assessment Marks Sheet";
-    const subtitle = `${data.rows.length} student${data.rows.length !== 1 ? "s" : ""} · CA and Signature are completed manually`;
+    const subtitle = `${data.rows.length} student${data.rows.length !== 1 ? "s" : ""} · Signature is completed manually`;
     const filename = course ? `${course.code}-assessment-marks-sheet.pdf` : "assessment-marks-sheet.pdf";
     return buildMarksSheetPdf(title, subtitle, filename, data);
   }
@@ -144,7 +144,7 @@ async function buildPdf(
 }
 
 /** Signable whole-course marks sheet, landscape: No., Programme, ID, Last
- *  name, First name, assessment columns, then empty CA + Signature. */
+ *  name, First name, practicals, tests, Test 3 capped, CA, exam, Signature. */
 async function buildMarksSheetPdf(
   title: string,
   subtitle: string,
@@ -168,7 +168,9 @@ async function buildMarksSheetPdf(
   const nameX = margin + 264;
   const itemStartX = margin + 329;
 
-  const itemCount = data.columns.length + 2; // assessment columns + CA + Signature
+  const table = buildMarksSheetTable(data);
+  const dynamicHeaders = table.headers.slice(5); // practicals … Signature
+  const itemCount = dynamicHeaders.length;
   const availableW = pageW - margin - itemStartX;
   const itemW = Math.max(30, Math.min(60, availableW / itemCount));
 
@@ -190,12 +192,10 @@ async function buildMarksSheetPdf(
     page.drawText("ID number", { x: idX, y, size: 7, font: bold, color: rgb(0.5, 0.52, 0.6) });
     page.drawText("Last name", { x: surnameX, y, size: 7, font: bold, color: rgb(0.5, 0.52, 0.6) });
     page.drawText("First name", { x: nameX, y, size: 7, font: bold, color: rgb(0.5, 0.52, 0.6) });
-    data.columns.forEach((c, i) => {
+    dynamicHeaders.forEach((label, i) => {
       const x = itemStartX + i * itemW;
-      page.drawText(c.title, { x, y, size: 7, font: bold, color: rgb(0.5, 0.52, 0.6) });
+      page.drawText(label, { x, y, size: 7, font: bold, color: rgb(0.5, 0.52, 0.6) });
     });
-    page.drawText("CA", { x: itemStartX + data.columns.length * itemW, y, size: 7, font: bold, color: rgb(0.5, 0.52, 0.6) });
-    page.drawText("Signature", { x: itemStartX + (data.columns.length + 1) * itemW, y, size: 7, font: bold, color: rgb(0.5, 0.52, 0.6) });
     y -= 8;
     page.drawLine({ start: { x: margin, y }, end: { x: pageW - margin, y }, thickness: 1, color: rgb(0.85, 0.86, 0.9) });
     y -= rowH;
@@ -207,22 +207,21 @@ async function buildMarksSheetPdf(
     page.drawText("No students have joined yet.", { x: margin, y, size: 10, font, color: rgb(0.45, 0.47, 0.55) });
   } else {
     let row = 0;
-    data.rows.forEach((m, i) => {
+    table.rows.forEach((values) => {
       if (row >= rowsPerPage) {
         newPage();
         drawHeader();
         row = 0;
       }
-      page.drawText(String(i + 1), { x: noX, y, size: 8, font, color: rgb(0.15, 0.16, 0.22) });
-      page.drawText(m.programme, { x: progX, y, size: 6.5, font, color: rgb(0.42, 0.45, 0.55) });
-      page.drawText(m.studentId, { x: idX, y, size: 8, font, color: rgb(0.15, 0.16, 0.22) });
-      page.drawText(m.surname, { x: surnameX, y, size: 8, font, color: rgb(0.15, 0.16, 0.22) });
-      page.drawText(m.name, { x: nameX, y, size: 8, font, color: rgb(0.15, 0.16, 0.22) });
-      data.columns.forEach((c, ci) => {
+      page.drawText(String(values[0]), { x: noX, y, size: 8, font, color: rgb(0.15, 0.16, 0.22) });
+      page.drawText(String(values[1]), { x: progX, y, size: 6.5, font, color: rgb(0.42, 0.45, 0.55) });
+      page.drawText(String(values[2]), { x: idX, y, size: 8, font, color: rgb(0.15, 0.16, 0.22) });
+      page.drawText(String(values[3]), { x: surnameX, y, size: 8, font, color: rgb(0.15, 0.16, 0.22) });
+      page.drawText(String(values[4]), { x: nameX, y, size: 8, font, color: rgb(0.15, 0.16, 0.22) });
+      values.slice(5).forEach((v, ci) => {
         const x = itemStartX + ci * itemW;
-        page.drawText(fmt(m.scores[ci]), { x, y, size: 8, font, color: rgb(0.15, 0.16, 0.22) });
+        page.drawText(String(v), { x, y, size: 8, font, color: rgb(0.15, 0.16, 0.22) });
       });
-      // CA and Signature cells are intentionally blank for manual completion.
       y -= rowH;
       row += 1;
     });
