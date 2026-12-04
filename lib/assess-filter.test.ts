@@ -44,4 +44,38 @@ describe("filterAssessStudents", () => {
     // "group 2 lead" spans name words, not a student id.
     expect(filterAssessStudents(students, "group 2 lead")).toEqual([students[2]]);
   });
+
+  it("trims the stored studentId before the exact numeric match", () => {
+    const padded = [
+      { userId: "u1", name: "Thandi", surname: "Dlamini", studentId: " 654321 ", programme: "BSc IT" },
+    ];
+    expect(filterAssessStudents(padded, "654321")).toEqual(padded);
+  });
+
+  it("matches a numeric query with leading zeros exactly", () => {
+    const leading = [
+      { userId: "u1", name: "Anele", surname: "Maseko", studentId: "0202706884", programme: "BSc IT" },
+      { userId: "u2", name: "Anele", surname: "Maseko", studentId: "202706884", programme: "BSc IT" },
+    ];
+    // "0202706884" must not match "202706884", and vice versa.
+    expect(filterAssessStudents(leading, "0202706884")).toEqual([leading[0]]);
+    expect(filterAssessStudents(leading, "202706884")).toEqual([leading[1]]);
+  });
+
+  it("never substring-matches a numeric query against name/surname/programme", () => {
+    // "2027" is a partial id and must not match anyone, even though no
+    // student has it as an exact id.
+    expect(filterAssessStudents(students, "2027")).toEqual([]);
+  });
+
+  it("treats a non-numeric student id as a name search, not an id search", () => {
+    const alphaId = [
+      { userId: "u1", name: "Zane", surname: "Khumalo", studentId: "AB123", programme: "BSc IT" },
+    ];
+    // "AB123" is not all digits, so it is a name/surname/programme search and
+    // cannot match the student id.
+    expect(filterAssessStudents(alphaId, "AB123")).toEqual([]);
+    // The name still matches.
+    expect(filterAssessStudents(alphaId, "zane")).toEqual(alphaId);
+  });
 });

@@ -2328,6 +2328,21 @@ body[data-studio-editor="true"] footer {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+/* Search-match rows: light-yellow highlight across every cell (overrides the
+   sticky first-column and derived-column backgrounds). */
+.studio-assess-table tr.studio-assess-match td,
+.studio-assess-table tr.studio-assess-match td:first-child,
+.studio-assess-table tr.studio-assess-match td.studio-assess-student,
+.studio-assess-table tr.studio-assess-match td.studio-assess-derived {
+  background-color: #fef9c3;
+}
+.studio-assess-table td.studio-assess-empty {
+  text-align: center;
+  color: #6b7280;
+  padding: 24px 8px;
+  background: #f9fafb;
+  font-weight: 600;
+}
 
 .studio-search {
   width: 100%;

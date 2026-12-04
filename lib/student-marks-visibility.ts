@@ -10,10 +10,9 @@ import { db, ensureMigrated } from "@/lib/db";
 //   - hiddenSessions: hide one specific session (e.g. Test 3 while it is
 //     still being marked), addressed by kind + sort_order.
 //   - hiddenCa: hide the computed Continuous Assessment (CA) summary row.
-//
-// Defaults are safe: nothing hidden. The exam is intentionally absent from the
-// student scores endpoint (see getStudentScores) and is not part of this
-// config.
+//   - hiddenTest3Capped: hide the derived "Test 3 capped" row.
+//   - hiddenExam: hide the exam marks. Defaults to hidden so exam marks are
+//     not released unless the admin explicitly enables them.
 
 export type MarksKind = "practical" | "test" | "exam";
 
@@ -23,6 +22,8 @@ export type StudentMarksVisibility = {
   hiddenKinds: MarksKind[];
   hiddenSessions: HiddenSession[];
   hiddenCa: boolean;
+  hiddenTest3Capped: boolean;
+  hiddenExam: boolean;
 };
 
 export const STUDENT_MARKS_VISIBILITY_KEY = "student_marks_visibility";
@@ -31,6 +32,8 @@ export const DEFAULT_STUDENT_MARKS_VISIBILITY: StudentMarksVisibility = {
   hiddenKinds: [],
   hiddenSessions: [],
   hiddenCa: false,
+  hiddenTest3Capped: false,
+  hiddenExam: true,
 };
 
 const KINDS: MarksKind[] = ["practical", "test", "exam"];
@@ -55,6 +58,10 @@ export async function getStudentMarksVisibility(): Promise<StudentMarksVisibilit
           )
         : [],
       hiddenCa: parsed.hiddenCa === true,
+      hiddenTest3Capped: parsed.hiddenTest3Capped === true,
+      // Exam marks are released (shown) only when the admin explicitly opts in,
+      // so a missing/absent value stays hidden.
+      hiddenExam: parsed.hiddenExam !== false,
     };
   } catch {
     return DEFAULT_STUDENT_MARKS_VISIBILITY;
@@ -82,6 +89,14 @@ export function isSessionVisible(
 
 export function isCaVisible(config: StudentMarksVisibility): boolean {
   return !config.hiddenCa;
+}
+
+export function isTest3CappedVisible(config: StudentMarksVisibility): boolean {
+  return !config.hiddenTest3Capped;
+}
+
+export function isExamVisible(config: StudentMarksVisibility): boolean {
+  return !config.hiddenExam;
 }
 
 export type AssessmentSessionList = {
