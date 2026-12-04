@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { auth } from "@clerk/nextjs/server";
 import { getUserRole } from "@/lib/user-roles";
 import { getGroupRecord } from "@/lib/groups-store";
-import { getRosterWithMarks, type RosterColumn, type RosterMarkRow } from "@/lib/assess-store";
+import { buildMarksSheetTable, getRosterWithMarks, type RosterColumn, type RosterMarkRow } from "@/lib/assess-store";
 import { db } from "@/lib/db";
 
 const execFileAsync = promisify(execFile);
@@ -20,7 +20,7 @@ type SheetPayload = {
   rows: (string | number)[][];
 };
 
-const fmt = (score: number | null) => (score == null ? "—" : score);
+const fmt = (score: number | null) => score ?? 0;
 
 export async function GET(request: Request) {
   const { userId } = await auth();
@@ -83,32 +83,13 @@ export async function GET(request: Request) {
 }
 
 /** Signable whole-course marks sheet: No., Programme, ID, Last name, First
- *  name, the assessment columns, then empty CA + Signature for manual fill. */
+ *  name, practicals, tests, Test 3 capped, CA, exam, then empty Signature. */
 function buildMarksSheet(
   title: string,
   data: { columns: RosterColumn[]; rows: RosterMarkRow[] }
 ): SheetPayload {
-  const headers = [
-    "No.",
-    "Programme",
-    "ID number",
-    "Last name",
-    "First name",
-    ...data.columns.map((c) => c.title),
-    "CA",
-    "Signature",
-  ];
-  const rows = data.rows.map((r, i) => [
-    i + 1,
-    r.programme,
-    r.studentId,
-    r.surname,
-    r.name,
-    ...r.scores.map(fmt),
-    "",
-    "",
-  ]);
-  return { title, headers, rows };
+  const table = buildMarksSheetTable(data);
+  return { title, headers: table.headers, rows: table.rows };
 }
 
 function buildRoster(data: { columns: RosterColumn[]; rows: RosterMarkRow[] }): SheetPayload {

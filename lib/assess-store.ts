@@ -343,8 +343,15 @@ export type RosterMarkRow = {
   surname: string;
   programme: string;
   studentId: string;
-  /** Raw scores, aligned with the columns array. */
-  scores: (number | null)[];
+  /** Raw scores, aligned with the columns array (practical, test, exam
+   *  order). Missing marks are 0, so a report never renders a dash/null. */
+  scores: number[];
+  /** Derived "Test 3 capped" = min(Test 3, TEST3_CAP); 0 when there is no
+   *  Test 3 item or Test 3 is missing. Rounded to one decimal place. */
+  test3Capped: number;
+  /** Derived Continuous Assessment, rounded to one decimal place
+   *  (0.6 × best 2 tests with Test 3 capped + 0.4 × practical average). */
+  ca: number;
 };
 
 /** Roster of group members with raw per-item marks (Practical 1, 2, …, Test 1, …).
@@ -414,23 +421,81 @@ export async function getRosterWithMarks(
   const rows: RosterMarkRow[] = members.rows.map((m) => {
     const studentNumber = m.student_id as string;
     const gid = m.group_id as string;
-    const scores = columns.map((c) => {
+    const scoreFor = (c: RosterColumn): number | null => {
       const sid = sessionByKey.get(`${gid}:${c.kind}:${c.order}`);
       if (sid == null) return null;
       return markMap.has(`${studentNumber}:${sid}`) ? (markMap.get(`${studentNumber}:${sid}`) as number | null) : null;
-    });
+    };
+    const testScores = columns.filter((c) => c.kind === "test").map(scoreFor);
+    const practicalScores = columns.filter((c) => c.kind === "practical").map(scoreFor);
+    const test3Col = columns.find((c) => c.kind === "test" && c.order === 3);
     return {
       group: m.group_name as string,
       userId: m.user_id as string,
-      name: m.name as string,
-      surname: m.surname as string,
-      programme: m.programme as string,
+      name: (m.name as string).toUpperCase(),
+      surname: (m.surname as string).toUpperCase(),
+      programme: (m.programme as string).toUpperCase(),
       studentId: m.student_id as string,
-      scores,
+      scores: columns.map(scoreFor).map((s) => s ?? 0),
+      test3Capped: test3Col ? Number(capTest3(scoreFor(test3Col)).toFixed(1)) : 0,
+      ca: Number(computeContinuousAssessment(testScores, practicalScores).toFixed(1)),
     };
   });
 
   return { columns, rows };
+}
+
+export type MarksSheetTable = {
+  /** Full header row: No., Programme, ID number, Last name, First name,
+   *  practicals, tests, Test 3 capped (when 3+ tests), CA, exams, Signature. */
+  headers: string[];
+  /** Row values aligned with `headers`; the Signature cell is always "". */
+  rows: (string | number)[][];
+};
+
+/** Ordered, render-ready rows for the signable whole-course marks sheet.
+ *  Column order matches the on-screen assessment sheet: practicals → tests →
+ *  Test 3 capped → CA → exam, then an empty Signature. */
+export function buildMarksSheetTable(data: {
+  columns: RosterColumn[];
+  rows: RosterMarkRow[];
+}): MarksSheetTable {
+  const practicals = data.columns.filter((c) => c.kind === "practical");
+  const tests = data.columns.filter((c) => c.kind === "test");
+  const exams = data.columns.filter((c) => c.kind === "exam");
+  const hasTest3 = tests.length >= 3;
+  const pCount = practicals.length;
+  const tCount = tests.length;
+
+  const headers = [
+    "No.",
+    "Programme",
+    "ID number",
+    "Last name",
+    "First name",
+    ...practicals.map((c) => c.title),
+    ...tests.map((c) => c.title),
+    ...(hasTest3 ? ["Test 3 capped"] : []),
+    "CA",
+    ...exams.map((c) => c.title),
+    "Signature",
+  ];
+
+  const rows = data.rows.map((r, i) => [
+    i + 1,
+    r.programme,
+    r.studentId,
+    r.surname,
+    r.name,
+    ...r.scores.slice(0, pCount),
+    ...r.scores.slice(pCount, pCount + tCount),
+    ...(hasTest3 ? [r.test3Capped] : []),
+    r.ca,
+    ...r.scores.slice(pCount + tCount),
+    "",
+  ]);
+
+  return { headers, rows };
 }
 
 export type StudentScoreRow = {

@@ -9,13 +9,16 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import {
+  buildMarksSheetTable,
   decodeClassItemId,
   encodeClassItemId,
   getAssessment,
   getAssessmentForClass,
+  getRosterWithMarks,
   getStudentScores,
   resolveClassMarks,
 } from "./assess-store";
+import type { RosterColumn, RosterMarkRow } from "./assess-store";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -521,5 +524,155 @@ describe("getAssessment / getAssessmentForClass student de-duplication", () => {
     const data = await getAssessment("group-b");
 
     expect(data.students).toHaveLength(2);
+  });
+});
+
+describe("buildMarksSheetTable", () => {
+  const columns: RosterColumn[] = [
+    { kind: "practical", order: 1, title: "Practical 1", maxMarks: 10 },
+    { kind: "practical", order: 2, title: "Practical 2", maxMarks: 10 },
+    { kind: "test", order: 1, title: "Test 1", maxMarks: 10 },
+    { kind: "test", order: 2, title: "Test 2", maxMarks: 10 },
+    { kind: "test", order: 3, title: "Test 3", maxMarks: 10 },
+    { kind: "exam", order: 1, title: "Exam 1", maxMarks: 100 },
+  ];
+  const rows: RosterMarkRow[] = [
+    {
+      group: "Group A",
+      userId: "u1",
+      name: "THEMBINKOSI",
+      surname: "MNCINA",
+      programme: "BSC CS",
+      studentId: "202707515",
+      scores: [8, 9, 80, 70, 90, 62],
+      test3Capped: 50,
+      ca: 71,
+    },
+  ];
+
+  it("orders columns like the on-screen sheet: practicals → tests → Test 3 capped → CA → exam → Signature", () => {
+    expect(buildMarksSheetTable({ columns, rows })).toEqual({
+      headers: [
+        "No.",
+        "Programme",
+        "ID number",
+        "Last name",
+        "First name",
+        "Practical 1",
+        "Practical 2",
+        "Test 1",
+        "Test 2",
+        "Test 3",
+        "Test 3 capped",
+        "CA",
+        "Exam 1",
+        "Signature",
+      ],
+      rows: [
+        [1, "BSC CS", "202707515", "MNCINA", "THEMBINKOSI", 8, 9, 80, 70, 90, 50, 71, 62, ""],
+      ],
+    });
+  });
+
+  it("omits Test 3 capped when the group has fewer than three tests", () => {
+    const twoTestColumns = columns.filter((c) => c.kind !== "test" || c.order < 3);
+    const twoTestRows: RosterMarkRow[] = [
+      { ...rows[0], scores: [8, 9, 80, 70, 62], test3Capped: 0, ca: 60 },
+    ];
+    expect(buildMarksSheetTable({ columns: twoTestColumns, rows: twoTestRows }).headers).toEqual([
+      "No.",
+      "Programme",
+      "ID number",
+      "Last name",
+      "First name",
+      "Practical 1",
+      "Practical 2",
+      "Test 1",
+      "Test 2",
+      "CA",
+      "Exam 1",
+      "Signature",
+    ]);
+  });
+});
+
+describe("getRosterWithMarks", () => {
+  it("uppercases Programme/Last name/First name, maps missing marks to 0, and derives Test 3 capped + CA", async () => {
+    dbQueryMock.mockImplementation(async (sql: string) => {
+      if (sql.includes("FROM wiserfiles_group_members m")) {
+        return {
+          rows: [
+            {
+              user_id: "u1",
+              name: "thembinkosi",
+              surname: "mncina",
+              programme: "bsc cs",
+              student_id: "202707515",
+              group_id: "group-a",
+              group_name: "Group A",
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      if (sql.includes("MAX(s.title) AS title")) {
+        return {
+          rows: [
+            { kind: "practical", sort_order: 1, title: "Practical 1", max_marks: 10 },
+            { kind: "practical", sort_order: 2, title: "Practical 2", max_marks: 10 },
+            { kind: "practical", sort_order: 3, title: "Practical 3", max_marks: 10 },
+            { kind: "practical", sort_order: 4, title: "Practical 4", max_marks: 10 },
+            { kind: "test", sort_order: 1, title: "Test 1", max_marks: 10 },
+            { kind: "test", sort_order: 2, title: "Test 2", max_marks: 10 },
+            { kind: "test", sort_order: 3, title: "Test 3", max_marks: 10 },
+            { kind: "exam", sort_order: 1, title: "Exam 1", max_marks: 100 },
+          ],
+          rowCount: 8,
+        };
+      }
+      if (sql.includes("SELECT group_id, kind, sort_order, id FROM wiserfiles_group_sessions")) {
+        return {
+          rows: [
+            { group_id: "group-a", kind: "practical", sort_order: 1, id: 101 },
+            { group_id: "group-a", kind: "practical", sort_order: 2, id: 102 },
+            { group_id: "group-a", kind: "practical", sort_order: 3, id: 103 },
+            { group_id: "group-a", kind: "practical", sort_order: 4, id: 104 },
+            { group_id: "group-a", kind: "test", sort_order: 1, id: 201 },
+            { group_id: "group-a", kind: "test", sort_order: 2, id: 202 },
+            { group_id: "group-a", kind: "test", sort_order: 3, id: 203 },
+            { group_id: "group-a", kind: "exam", sort_order: 1, id: 301 },
+          ],
+          rowCount: 8,
+        };
+      }
+      if (sql.includes("SELECT student_id, session_id, score FROM wiserfiles_assessment_marks")) {
+        return {
+          rows: [
+            { student_id: "202707515", session_id: 101, score: 5 },
+            { student_id: "202707515", session_id: 201, score: 80 },
+            { student_id: "202707515", session_id: 202, score: 70 },
+            { student_id: "202707515", session_id: 203, score: 90 },
+            { student_id: "202707515", session_id: 301, score: 62 },
+          ],
+          rowCount: 5,
+        };
+      }
+      return { rows: [], rowCount: 0 };
+    });
+
+    const data = await getRosterWithMarks("group-a");
+
+    expect(data.rows).toHaveLength(1);
+    const row = data.rows[0];
+    expect(row.name).toBe("THEMBINKOSI");
+    expect(row.surname).toBe("MNCINA");
+    expect(row.programme).toBe("BSC CS");
+    // Practical 1 = 5, Practicals 2–4 missing → 0. Tests 80/70/90, Exam 62.
+    expect(row.scores).toEqual([5, 0, 0, 0, 80, 70, 90, 62]);
+    expect(row.test3Capped).toBe(50);
+    // Best 2 of [80, 70, min(90,50)=50] = 75 → 0.6 × 75 = 45.
+    // Practical avg = (5+0+0+0)/4 = 1.25 → 0.4 × 1.25 = 0.5.
+    // CA = 45 + 0.5 = 45.5.
+    expect(row.ca).toBe(45.5);
   });
 });
