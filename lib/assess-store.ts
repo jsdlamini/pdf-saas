@@ -357,12 +357,18 @@ export async function getRosterWithMarks(
   const where = groupId ? "WHERE m.group_id = $1" : courseId != null ? "WHERE g.course_id = $1" : "";
   const params = groupId ? [groupId] : courseId != null ? [courseId] : [];
 
+  // Course-wide sheets are ordered Programme → Surname → Name (the signable
+  // marks-sheet order); a single group's roster stays Surname → Name.
+  const orderBy = groupId
+    ? "ORDER BY LOWER(m.surname) ASC, LOWER(m.name) ASC, m.student_id ASC"
+    : "ORDER BY LOWER(m.programme) ASC, LOWER(m.surname) ASC, LOWER(m.name) ASC, m.student_id ASC";
+
   const members = await db.query(
     `SELECT m.user_id, m.name, m.surname, m.programme, m.student_id, m.group_id, g.name AS group_name
      FROM wiserfiles_group_members m
      JOIN wiserfiles_groups g ON g.id = m.group_id
      ${where}
-     ORDER BY g.sort_order ASC, LOWER(m.surname) ASC, LOWER(m.name) ASC`,
+     ${orderBy}`,
     params
   );
 

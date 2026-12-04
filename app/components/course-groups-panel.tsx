@@ -970,6 +970,18 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
                 : columns.length + 1;
               return (
                 <>
+                  {assessGroupId === CLASS_ASSESS_GROUP && isAdmin ? (
+                    <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
+                      <a href={`/api/groups/excel?group=all&courseId=${courseId}`} download className="studio-btn studio-btn-primary" style={{ height: 30, fontSize: 11, padding: "0 12px", textDecoration: "none" }} title="Download the course marks sheet (Excel)">
+                        <FileSpreadsheetIcon size={14} aria-hidden="true" />
+                        Download Excel
+                      </a>
+                      <a href={`/api/groups/pdf?group=all&courseId=${courseId}`} download className="studio-btn studio-btn-primary" style={{ height: 30, fontSize: 11, padding: "0 12px", textDecoration: "none" }} title="Download the course marks sheet (PDF)">
+                        <FileTextIcon size={14} aria-hidden="true" />
+                        Download PDF
+                      </a>
+                    </div>
+                  ) : null}
                   <div className="studio-assess-toolbar">
                     <input
                       value={assessSearch}
