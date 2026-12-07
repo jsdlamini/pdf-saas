@@ -332,7 +332,10 @@ export default function CourseGroupsPanel({ courseId, courseCode }: { courseId: 
   async function reloadAssessData() {
     if (!assessGroupId) return;
     try {
-      const res = await fetch(`/api/groups/assess?group=${encodeURIComponent(assessGroupId)}`);
+      const qs = assessGroupId === CLASS_ASSESS_GROUP
+        ? `/api/groups/assess?group=${encodeURIComponent(assessGroupId)}&courseId=${courseId}`
+        : `/api/groups/assess?group=${encodeURIComponent(assessGroupId)}`;
+      const res = await fetch(qs);
       if (res.ok) setAssessData((await res.json()) as AssessData);
     } catch {
       // Keep the current sheet if the refresh fails.
