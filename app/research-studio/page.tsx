@@ -1562,6 +1562,7 @@ export default function ResearchStudioPage() {
     tests: { id: number; title: string; maxMarks: number }[];
     exams: { id: number; title: string; maxMarks: number }[];
     marks: { itemId: number; studentId: string; score: number | null }[];
+    lockedItemIds: number[];
   } | null>(null);
   const [assessBusy, setAssessBusy] = useState(false);
   const [assessNotice, setAssessNotice] = useState("");
@@ -7994,6 +7995,11 @@ export default function ResearchStudioPage() {
                 // in the full "All" sheet, between tests and the exam.
                 const showDerived = assessType === "all";
                 const markMap = new Map(assessData.marks.map((m) => [`${m.itemId}:${m.studentId}`, m.score]));
+                const lockedSet = new Set(assessData.lockedItemIds);
+                const thAttrs = (s: { id: number; title: string; maxMarks: number }) =>
+                  lockedSet.has(s.id)
+                    ? { title: `${s.title} — editing window closed`, glyph: " 🔒" }
+                    : { title: `Max ${s.maxMarks} marks`, glyph: "" };
                 const filtered = filterAssessStudents(assessData.students, assessSearch);
                 const searching = assessSearch.trim().length > 0;
                 const caFor = (st: (typeof filtered)[number]) =>
@@ -8027,12 +8033,14 @@ export default function ResearchStudioPage() {
                             <th>Student</th>
                             {showDerived ? (
                               <>
-                                {practicalCols.map((s) => (
-                                  <th key={s.id} title={`Max ${s.maxMarks} marks`}>{s.title}</th>
-                                ))}
+                                {practicalCols.map((s) => {
+                                  const a = thAttrs(s);
+                                  return <th key={s.id} title={a.title}>{s.title}{a.glyph}</th>;
+                                })}
                                 {testCols.flatMap((s, i) => {
+                                  const a = thAttrs(s);
                                   const cells = [
-                                    <th key={s.id} title={`Max ${s.maxMarks} marks`}>{s.title}</th>,
+                                    <th key={s.id} title={a.title}>{s.title}{a.glyph}</th>,
                                   ];
                                   if (i === 2) {
                                     cells.push(
@@ -8044,14 +8052,16 @@ export default function ResearchStudioPage() {
                                   return cells;
                                 })}
                                 <th title="Continuous assessment: 0.6 × best 2 of 3 tests (Test 3 capped at 50) + 0.4 × average of practicals">CA</th>
-                                {examCols.map((s) => (
-                                  <th key={s.id} title={`Max ${s.maxMarks} marks`}>{s.title}</th>
-                                ))}
+                                {examCols.map((s) => {
+                                  const a = thAttrs(s);
+                                  return <th key={s.id} title={a.title}>{s.title}{a.glyph}</th>;
+                                })}
                               </>
                             ) : (
-                              columns.map((s) => (
-                                <th key={s.id} title={`Max ${s.maxMarks} marks`}>{s.title}</th>
-                              ))
+                              columns.map((s) => {
+                                const a = thAttrs(s);
+                                return <th key={s.id} title={a.title}>{s.title}{a.glyph}</th>;
+                              })
                             )}
                           </tr>
                         </thead>
@@ -8091,6 +8101,7 @@ export default function ResearchStudioPage() {
                               {(() => {
                                 const renderInput = (s: { id: number; maxMarks: number }) => {
                                   const val = markMap.get(`${s.id}:${st.studentId}`);
+                                  const locked = lockedSet.has(s.id);
                                   return (
                                     <td key={s.id}>
                                       <input
@@ -8098,6 +8109,8 @@ export default function ResearchStudioPage() {
                                         min={0}
                                         max={s.maxMarks}
                                         value={val == null ? "" : String(val)}
+                                        disabled={locked}
+                                        title={locked ? "Editing window closed" : undefined}
                                         onChange={(e) => setMark(s.id, st.studentId, e.target.value)}
                                         onBlur={(e) => blurMark(s.id, st.studentId, e.target.value)}
                                         className="studio-assess-input"

@@ -631,6 +631,9 @@ export default function DashboardPage() {
           {/* Student Marks Visibility */}
           <StudentMarksVisibilitySettings />
 
+          {/* Assessment Editing Windows */}
+          <AssessmentWindowsSettings />
+
           {/* Lecturer Email Domains */}
           <LecturerEmailDomainsSettings />
 
@@ -1400,6 +1403,127 @@ function StudentMarksVisibilitySettings() {
                 />
               </td>
             </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+type AssessmentWindowConfig = {
+  kind: "practical" | "test" | "exam";
+  order: number;
+  startDate: string | null;
+  endDate: string | null;
+  enforced: boolean;
+};
+
+function AssessmentWindowsSettings() {
+  const [windows, setWindows] = useState<AssessmentWindowConfig[] | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    fetch("/api/assessment-windows")
+      .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+      .then((d) => { if (Array.isArray(d.windows)) setWindows(d.windows); })
+      .catch(() => { /* best-effort */ });
+  }, []);
+
+  function patch(kind: AssessmentWindowConfig["kind"], order: number, changes: Partial<AssessmentWindowConfig>) {
+    setWindows((cur) =>
+      cur
+        ? cur.map((w) => (w.kind === kind && w.order === order ? { ...w, ...changes } : w))
+        : cur
+    );
+  }
+
+  async function save() {
+    if (!windows) return;
+    setSaving(true);
+    setNotice("");
+    try {
+      const r = await fetch("/api/assessment-windows", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ windows }),
+      });
+      if (!r.ok) throw new Error();
+      setNotice("Saved.");
+    } catch {
+      setNotice("Couldn't save.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!windows) return null;
+
+  const titleFor = (w: AssessmentWindowConfig) =>
+    w.kind === "practical" ? `Practical ${w.order}` : w.kind === "test" ? `Test ${w.order}` : "Exam";
+
+  return (
+    <div className="rounded-2xl border border-slate-200/60 bg-white p-6 shadow-sm">
+      <div className="flex items-center justify-between mb-1">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Assessment Editing Windows</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Optionally lock a practical, test, or exam column outside its date window. When a
+            window is enforced and today is outside it, that column&apos;s mark inputs are
+            disabled for everyone (admin included).
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void save()}
+          disabled={saving}
+          className="rounded-lg bg-cyan-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-800 disabled:opacity-50"
+        >
+          {saving ? "Saving…" : "Save"}
+        </button>
+      </div>
+      {notice ? <p className="text-xs text-emerald-600">{notice}</p> : null}
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-[0.1em] text-slate-500">
+              <th className="py-2 pr-4 font-semibold">Assessment</th>
+              <th className="py-2 pr-4 font-semibold">Enforced</th>
+              <th className="py-2 pr-4 font-semibold">Start date</th>
+              <th className="py-2 pr-4 font-semibold">End date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {windows.map((w) => (
+              <tr key={`${w.kind}-${w.order}`} className="border-b border-slate-100">
+                <td className="py-2.5 pr-4 text-slate-700">{titleFor(w)}</td>
+                <td className="py-2.5 pr-4">
+                  <input
+                    type="checkbox"
+                    checked={w.enforced}
+                    onChange={(e) => patch(w.kind, w.order, { enforced: e.target.checked })}
+                    className="h-4 w-4 accent-cyan-700"
+                    aria-label={`Enforce editing window for ${titleFor(w)}`}
+                  />
+                </td>
+                <td className="py-2.5 pr-4">
+                  <input
+                    type="date"
+                    value={w.startDate ?? ""}
+                    onChange={(e) => patch(w.kind, w.order, { startDate: e.target.value || null })}
+                    className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700"
+                  />
+                </td>
+                <td className="py-2.5 pr-4">
+                  <input
+                    type="date"
+                    value={w.endDate ?? ""}
+                    onChange={(e) => patch(w.kind, w.order, { endDate: e.target.value || null })}
+                    className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700"
+                  />
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
