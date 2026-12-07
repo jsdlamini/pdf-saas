@@ -9,6 +9,7 @@ import {
   type MarksKind,
 } from "@/lib/student-marks-visibility";
 import { capTest3, computeContinuousAssessment } from "@/lib/assessment-ca";
+import { getAssessmentWindows, isAssessmentLockedFor } from "@/lib/assessment-windows";
 
 export type AssessKind = "practical" | "test" | "exam";
 
@@ -134,6 +135,18 @@ export async function getAssessment(groupId: string) {
     maxMarks: x.max_marks as number,
   })) as AssessItem[];
 
+  // The items query is ordered by kind then sort_order, so a per-kind running
+  // counter recovers each column's sort_order without an extra field.
+  const windows = await getAssessmentWindows();
+  const orderCounters: Record<AssessKind, number> = { practical: 0, test: 0, exam: 0 };
+  const lockedItemIds: number[] = [];
+  for (const item of itemRows) {
+    orderCounters[item.kind] += 1;
+    if (isAssessmentLockedFor(windows, item.kind, orderCounters[item.kind])) {
+      lockedItemIds.push(item.id);
+    }
+  }
+
   return {
     students: uniqueStudents(
       members.rows.map((x) => ({
@@ -152,6 +165,7 @@ export async function getAssessment(groupId: string) {
       studentId: x.student_id as string,
       score: x.score == null ? null : Number(x.score),
     })) as AssessMark[],
+    lockedItemIds,
   };
 }
 
@@ -230,6 +244,11 @@ export async function getAssessmentForClass(courseId: number) {
     maxMarks: c.maxMarks,
   });
 
+  const windows = await getAssessmentWindows();
+  const lockedItemIds = columns
+    .filter((c) => isAssessmentLockedFor(windows, c.kind, c.order))
+    .map((c) => encodeClassItemId(c.kind, c.order));
+
   return {
     students: uniqueStudents(
       members.rows.map((x) => ({
@@ -246,6 +265,7 @@ export async function getAssessmentForClass(courseId: number) {
     tests: columns.filter((c) => c.kind === "test").map(toItem),
     exams: columns.filter((c) => c.kind === "exam").map(toItem),
     marks: marksOut,
+    lockedItemIds,
   };
 }
 
