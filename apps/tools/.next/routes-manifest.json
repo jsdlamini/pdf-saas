@@ -1,0 +1,206 @@
+{
+  "version": 3,
+  "pages404": true,
+  "appType": "app",
+  "caseSensitive": false,
+  "basePath": "",
+  "redirects": [
+    {
+      "source": "/:path+/",
+      "destination": "/:path+",
+      "internal": true,
+      "priority": true,
+      "statusCode": 308,
+      "regex": "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$"
+    }
+  ],
+  "headers": [],
+  "onMatchHeaders": [],
+  "rewrites": {
+    "beforeFiles": [],
+    "afterFiles": [],
+    "fallback": []
+  },
+  "dynamicRoutes": [
+    {
+      "page": "/tools/[slug]",
+      "regex": "^/tools/([^/]+?)(?:/)?$",
+      "routeKeys": {
+        "nxtPslug": "nxtPslug"
+      },
+      "namedRegex": "^/tools/(?<nxtPslug>[^/]+?)(?:/)?$"
+    },
+    {
+      "page": "/tools/[slug]/opengraph-image",
+      "regex": "^/tools/([^/]+?)/opengraph\\-image(?:/)?$",
+      "routeKeys": {
+        "nxtPslug": "nxtPslug"
+      },
+      "namedRegex": "^/tools/(?<nxtPslug>[^/]+?)/opengraph\\-image(?:/)?$"
+    }
+  ],
+  "staticRoutes": [
+    {
+      "page": "/",
+      "regex": "^/(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/(?:/)?$"
+    },
+    {
+      "page": "/_global-error",
+      "regex": "^/_global\\-error(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_global\\-error(?:/)?$"
+    },
+    {
+      "page": "/_not-found",
+      "regex": "^/_not\\-found(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/_not\\-found(?:/)?$"
+    },
+    {
+      "page": "/about",
+      "regex": "^/about(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/about(?:/)?$"
+    },
+    {
+      "page": "/api/citation-lookup",
+      "regex": "^/api/citation\\-lookup(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/citation\\-lookup(?:/)?$"
+    },
+    {
+      "page": "/api/export-document",
+      "regex": "^/api/export\\-document(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/export\\-document(?:/)?$"
+    },
+    {
+      "page": "/api/ocr-pdf",
+      "regex": "^/api/ocr\\-pdf(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/ocr\\-pdf(?:/)?$"
+    },
+    {
+      "page": "/api/office-to-pdf",
+      "regex": "^/api/office\\-to\\-pdf(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/office\\-to\\-pdf(?:/)?$"
+    },
+    {
+      "page": "/api/pdf-to-excel",
+      "regex": "^/api/pdf\\-to\\-excel(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/pdf\\-to\\-excel(?:/)?$"
+    },
+    {
+      "page": "/api/pdf-to-pdfa",
+      "regex": "^/api/pdf\\-to\\-pdfa(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/pdf\\-to\\-pdfa(?:/)?$"
+    },
+    {
+      "page": "/api/pdf-to-powerpoint",
+      "regex": "^/api/pdf\\-to\\-powerpoint(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/pdf\\-to\\-powerpoint(?:/)?$"
+    },
+    {
+      "page": "/api/pdf-to-word",
+      "regex": "^/api/pdf\\-to\\-word(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/pdf\\-to\\-word(?:/)?$"
+    },
+    {
+      "page": "/api/redact-pdf",
+      "regex": "^/api/redact\\-pdf(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/redact\\-pdf(?:/)?$"
+    },
+    {
+      "page": "/api/repair-pdf",
+      "regex": "^/api/repair\\-pdf(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/repair\\-pdf(?:/)?$"
+    },
+    {
+      "page": "/api/unlock-pdf",
+      "regex": "^/api/unlock\\-pdf(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/unlock\\-pdf(?:/)?$"
+    },
+    {
+      "page": "/docs",
+      "regex": "^/docs(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/docs(?:/)?$"
+    },
+    {
+      "page": "/faq",
+      "regex": "^/faq(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/faq(?:/)?$"
+    },
+    {
+      "page": "/icon.svg",
+      "regex": "^/icon\\.svg(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/icon\\.svg(?:/)?$"
+    },
+    {
+      "page": "/manifest.webmanifest",
+      "regex": "^/manifest\\.webmanifest(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/manifest\\.webmanifest(?:/)?$"
+    },
+    {
+      "page": "/opengraph-image",
+      "regex": "^/opengraph\\-image(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/opengraph\\-image(?:/)?$"
+    },
+    {
+      "page": "/privacy",
+      "regex": "^/privacy(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/privacy(?:/)?$"
+    },
+    {
+      "page": "/robots.txt",
+      "regex": "^/robots\\.txt(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/robots\\.txt(?:/)?$"
+    },
+    {
+      "page": "/sitemap.xml",
+      "regex": "^/sitemap\\.xml(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/sitemap\\.xml(?:/)?$"
+    },
+    {
+      "page": "/terms",
+      "regex": "^/terms(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/terms(?:/)?$"
+    }
+  ],
+  "dataRoutes": [],
+  "rsc": {
+    "header": "rsc",
+    "varyHeader": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch",
+    "prefetchHeader": "next-router-prefetch",
+    "didPostponeHeader": "x-nextjs-postponed",
+    "contentTypeHeader": "text/x-component",
+    "suffix": ".rsc",
+    "prefetchSegmentHeader": "next-router-segment-prefetch",
+    "prefetchSegmentSuffix": ".segment.rsc",
+    "prefetchSegmentDirSuffix": ".segments",
+    "clientParamParsing": false,
+    "dynamicRSCPrerender": false
+  },
+  "rewriteHeaders": {
+    "pathHeader": "x-nextjs-rewritten-path",
+    "queryHeader": "x-nextjs-rewritten-query"
+  }
+}
