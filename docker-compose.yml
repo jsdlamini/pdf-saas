@@ -17,28 +17,71 @@ services:
       timeout: 5s
       retries: 5
 
-  web:
-    image: ${WEB_IMAGE:-pdf-saas-web:local}
+  # PDF tools app. Keeps the original container name + port so the existing
+  # nginx-proxy route (pdf.idealsoftwaresolutions.com -> "pdf-saas") is
+  # untouched by the split. No database access: all tools work in-browser or
+  # via subprocess backends.
+  tools:
+    image: ${TOOLS_IMAGE:-wiserfiles-tools:local}
     build:
       context: .
       dockerfile: Dockerfile
       args:
+        APP: tools
         # Passed into the build so next build can inline it into the client bundle.
         # Compose substitutes this from the project .env file.
         NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
         NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://pdf.idealsoftwaresolutions.com}
+        NEXT_PUBLIC_STUDIO_URL: ${NEXT_PUBLIC_STUDIO_URL:-https://pdf.idealsoftwaresolutions.com}
     container_name: pdf-saas
+    restart: unless-stopped
+    # Non-root runtime; the Dockerfile sets USER app.
+    user: "app"
+    # Bound to loopback only: nginx-proxy reaches this container by name over
+    # webnet (TLS-terminated).
+    ports:
+      - "127.0.0.1:3000:3000"
+    mem_limit: 3g
+    cpus: 2
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://localhost:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://pdf.idealsoftwaresolutions.com}
+      # Where the separately deployed studio app lives (cross-app links).
+      NEXT_PUBLIC_STUDIO_URL: ${NEXT_PUBLIC_STUDIO_URL:-https://pdf.idealsoftwaresolutions.com}
+      CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
+    networks:
+      - webnet
+
+  # Research Studio app (course/product surface + the old "web" service).
+  # Owns the database and the sandbox link.
+  web:
+    image: ${STUDIO_IMAGE:-wiserfiles-studio:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP: studio
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://pdf.idealsoftwaresolutions.com}
+        NEXT_PUBLIC_TOOLS_URL: ${NEXT_PUBLIC_TOOLS_URL:-https://pdf.idealsoftwaresolutions.com}
+    container_name: pdf-saas-studio
     restart: unless-stopped
     # Non-root runtime; the Dockerfile sets USER app with scoped sudo for apt/tlmgr.
     user: "app"
     depends_on:
       db:
         condition: service_healthy
-    # Bound to loopback only: nginx-proxy reaches this container by name over
-    # webnet (TLS-terminated). Publishing on the host's public IP would expose
-    # the app without TLS.
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3001:3000"
     # Arbitrary user code (run-code, LaTeX) runs in this container, so cap it.
     mem_limit: 3g
     cpus: 2
@@ -61,6 +104,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-wiserfiles}:${POSTGRES_PASSWORD:-wiserfiles}@db:5432/${POSTGRES_DB:-wiserfiles}
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:-}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://pdf.idealsoftwaresolutions.com}
+      # Where the separately deployed tools app lives (cross-app links).
+      NEXT_PUBLIC_TOOLS_URL: ${NEXT_PUBLIC_TOOLS_URL:-https://pdf.idealsoftwaresolutions.com}
       CLERK_SECRET_KEY: ${CLERK_SECRET_KEY:-}
       # Encryption key for integration secrets at rest (AES-256-GCM).
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
@@ -74,18 +119,20 @@ services:
       DEEPSEEK_API_URL: ${DEEPSEEK_API_URL:-https://api.deepseek.com/chat/completions}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-WiserFiles <invites@idealsoftwaresolutions.com>}
+      # Sandbox runner for user code/terminal sessions.
+      SANDBOX_URL: http://sandbox:3100
     networks:
       - default
       - webnet
       - sandboxnet
 
-  # Isolated execution for user code/commands. Reuses the web image (same
+  # Isolated execution for user code/commands. Reuses the studio image (same
   # toolchain) but runs only the sandbox runner, with NO app environment and NO
   # route to the database. Outbound internet is allowed so user code can fetch
   # datasets/files (e.g. the-verdict.txt); the sandbox stays on its own bridge
   # network, isolated from the db (default net) and webnet.
   sandbox:
-    image: ${WEB_IMAGE:-pdf-saas-web:local}
+    image: ${STUDIO_IMAGE:-wiserfiles-studio:local}
     container_name: pdf-saas-sandbox
     restart: unless-stopped
     # tini as PID 1 reaps orphaned/zombie children (orphaned sh/bash/python3 from
@@ -106,7 +153,8 @@ services:
 networks:
   # Shared external network (created outside this project). nginx-proxy lives
   # here and reverse-proxies pdf.idealsoftwaresolutions.com to the "pdf-saas"
-  # container by name, so the web service MUST join it.
+  # container by name, so the tools service MUST join it (the studio service
+  # also joins so a second proxy route can reach it by name).
   webnet:
     external: true
     name: ${WEB_EXTERNAL_NETWORK:-docker_webnet}

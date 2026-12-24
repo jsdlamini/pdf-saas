@@ -24,12 +24,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: TypeScript check
-        run: npx tsc --noEmit
-      - name: ESLint (backend surface)
-        run: npx eslint lib app/api --quiet
-      - name: Next.js build
-        run: npx next build
+      - name: TypeScript check (all workspaces)
+        run: npm run typecheck
+      - name: ESLint
+        run: npm run lint
+      - name: Next.js build (tools + studio)
+        run: npm run build
 
   unit-tests:
     name: Unit tests (Vitest)
@@ -94,7 +94,7 @@ jobs:
       - run: node tests/baseline/render-check.mjs
 
   redact-pixel:
-    name: Redact pixel test (Playwright)
+    name: Redact pixel test (Playwright, tools app)
     runs-on: ubuntu-latest
     env:
       # Real Clerk test keys via repo secrets. The app's clerkMiddleware needs a
@@ -104,6 +104,7 @@ jobs:
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
       NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      PLAYWRIGHT_APP: tools
       # Stop Next.js from prompting for telemetry consent on first run in CI.
       NEXT_TELEMETRY_DISABLED: "1"
       # Analytics is Postgres-backed; placeholder so the pool constructor does

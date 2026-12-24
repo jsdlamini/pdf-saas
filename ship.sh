@@ -19,7 +19,8 @@ SSH_PORT="${DEPLOY_SSH_PORT:-22}"
 SSH_IDENTITY="${DEPLOY_SSH_IDENTITY:-}"
 REMOTE_APP_DIR="${DEPLOY_APP_DIR:-/var/www/pdf-saas}"
 PUBLISH_FIRST="false"
-IMAGE_REF=""
+TOOLS_IMAGE_REF=""
+STUDIO_IMAGE_REF=""
 IMAGE_TAG=""
 COMMIT_MESSAGE=""
 COMMIT_ALL_MESSAGE=""
@@ -33,8 +34,10 @@ Options:
   --port <port>                SSH port (default: 22 or DEPLOY_SSH_PORT).
   --identity <path>            SSH private key path.
   --app-dir <path>             Remote app dir (default: /var/www/pdf-saas).
-  --image <ref>                Full image ref to deploy.
-  --tag <tag>                  Tag to combine with WEB_IMAGE_REPO from local .env.
+  --tools-image <ref>          Full tools image ref to deploy.
+  --studio-image <ref>         Full studio image ref to deploy.
+  --tag <tag>                  Tag to combine with TOOLS_IMAGE_REPO/STUDIO_IMAGE_REPO
+                               from local .env (one tag for both images).
   --commit "message"           Stage all changes, commit, and push before publish/deploy.
   --commit-all "message"       Same as --commit, but fails if there are no local changes.
   --publish                    Run local ./release.sh --mode registry before deploy.
@@ -42,16 +45,18 @@ Options:
 
 Behavior:
   1) Optionally commits and pushes git changes.
-  2) Optionally publishes image to registry.
+  2) Optionally publishes images to the registry.
   3) SSHes into VPS.
-  4) Updates remote .env: DEPLOY_MODE=registry and WEB_IMAGE=<image>.
+  4) Updates remote .env: DEPLOY_MODE=registry, TOOLS_IMAGE=<image>, STUDIO_IMAGE=<image>.
   5) Executes remote ./deploy.sh.
 
 Examples:
   ./ship.sh --target johns@idealsoftwaresolutions --publish --tag main
   ./ship.sh --target johns@idealsoftwaresolutions --commit "chore: release" --publish
   ./ship.sh --target johns@idealsoftwaresolutions --commit-all "chore: release" --publish
-  ./ship.sh --target johns@idealsoftwaresolutions --image ghcr.io/acme/pdf-saas-web:abc1234
+  ./ship.sh --target johns@idealsoftwaresolutions \
+      --tools-image ghcr.io/acme/wiserfiles-tools:abc1234 \
+      --studio-image ghcr.io/acme/wiserfiles-studio:abc1234
 EOF
 }
 
@@ -73,8 +78,12 @@ while [[ $# -gt 0 ]]; do
       REMOTE_APP_DIR="${2:-}"
       shift 2
       ;;
-    --image)
-      IMAGE_REF="${2:-}"
+    --tools-image)
+      TOOLS_IMAGE_REF="${2:-}"
+      shift 2
+      ;;
+    --studio-image)
+      STUDIO_IMAGE_REF="${2:-}"
       shift 2
       ;;
     --tag)
@@ -130,37 +139,37 @@ if [[ -n "$COMMIT_MESSAGE" ]]; then
   "$APP_DIR/release.sh" --mode git --commit "$COMMIT_MESSAGE"
 fi
 
-if [[ -n "$IMAGE_REF" && -n "$IMAGE_TAG" ]]; then
-  echo "ERROR: Use either --image or --tag, not both." >&2
-  exit 1
+# Explicit image refs take precedence over --tag. One --tag + the repos
+# from .env produces both refs (same tag for tools and studio).
+if [[ -n "$IMAGE_TAG" ]]; then
+  if [[ -z "${TOOLS_IMAGE_REPO:-}" || -z "${STUDIO_IMAGE_REPO:-}" ]]; then
+    echo "ERROR: TOOLS_IMAGE_REPO and STUDIO_IMAGE_REPO must be set in local .env when --tag is used." >&2
+    exit 1
+  fi
+  TOOLS_IMAGE_REF="$TOOLS_IMAGE_REPO:$IMAGE_TAG"
+  STUDIO_IMAGE_REF="$STUDIO_IMAGE_REPO:$IMAGE_TAG"
 fi
 
-if [[ -z "$IMAGE_REF" ]]; then
-  if [[ -z "${WEB_IMAGE_REPO:-}" ]]; then
-    echo "ERROR: WEB_IMAGE_REPO must be set in local .env when --image is not provided." >&2
+if [[ -z "$TOOLS_IMAGE_REF" || -z "$STUDIO_IMAGE_REF" ]]; then
+  if [[ -z "${TOOLS_IMAGE_REPO:-}" || -z "${STUDIO_IMAGE_REPO:-}" ]]; then
+    echo "ERROR: TOOLS_IMAGE_REPO and STUDIO_IMAGE_REPO must be set in local .env when image refs are not provided." >&2
     exit 1
   fi
 
   if [[ -z "$IMAGE_TAG" ]]; then
     IMAGE_TAG="$(git -C "$APP_DIR" rev-parse --short HEAD)"
+    TOOLS_IMAGE_REF="$TOOLS_IMAGE_REPO:$IMAGE_TAG"
+    STUDIO_IMAGE_REF="$STUDIO_IMAGE_REPO:$IMAGE_TAG"
   fi
-
-  IMAGE_REF="$WEB_IMAGE_REPO:$IMAGE_TAG"
 fi
 
 if [[ "$PUBLISH_FIRST" == "true" ]]; then
-  if [[ -n "${IMAGE_REF:-}" && -z "${IMAGE_TAG:-}" ]]; then
-    echo "ERROR: --publish cannot be combined with --image." >&2
-    echo "Use --tag (with WEB_IMAGE_REPO) for publish+deploy in one command." >&2
+  if [[ -z "${IMAGE_TAG:-}" ]]; then
+    echo "ERROR: --publish requires --tag (explicit --tools-image/--studio-image refs cannot be published)." >&2
     exit 1
   fi
 
-  if [[ -z "${IMAGE_TAG:-}" ]]; then
-    IMAGE_TAG="$(git -C "$APP_DIR" rev-parse --short HEAD)"
-    IMAGE_REF="$WEB_IMAGE_REPO:$IMAGE_TAG"
-  fi
-
-  echo "Publishing image first via release.sh..."
+  echo "Publishing images first via release.sh..."
   "$APP_DIR/release.sh" --mode registry --tag "$IMAGE_TAG"
 fi
 
@@ -169,12 +178,13 @@ if [[ -n "$SSH_IDENTITY" ]]; then
   SSH_ARGS+=(-i "$SSH_IDENTITY")
 fi
 
-echo "Deploying image '$IMAGE_REF' to '$SSH_TARGET'..."
-ssh "${SSH_ARGS[@]}" "$SSH_TARGET" bash -s -- "$REMOTE_APP_DIR" "$IMAGE_REF" <<'REMOTE_SCRIPT'
+echo "Deploying images '$TOOLS_IMAGE_REF' + '$STUDIO_IMAGE_REF' to '$SSH_TARGET'..."
+ssh "${SSH_ARGS[@]}" "$SSH_TARGET" bash -s -- "$REMOTE_APP_DIR" "$TOOLS_IMAGE_REF" "$STUDIO_IMAGE_REF" <<'REMOTE_SCRIPT'
 set -euo pipefail
 
 APP_DIR="$1"
-WEB_IMAGE_VALUE="$2"
+TOOLS_IMAGE_VALUE="$2"
+STUDIO_IMAGE_VALUE="$3"
 ENV_FILE="$APP_DIR/.env"
 DEPLOY_SCRIPT="$APP_DIR/deploy.sh"
 
@@ -204,7 +214,8 @@ upsert_env_var() {
 }
 
 upsert_env_var "DEPLOY_MODE" "registry"
-upsert_env_var "WEB_IMAGE" "$WEB_IMAGE_VALUE"
+upsert_env_var "TOOLS_IMAGE" "$TOOLS_IMAGE_VALUE"
+upsert_env_var "STUDIO_IMAGE" "$STUDIO_IMAGE_VALUE"
 
 cd "$APP_DIR"
 ./deploy.sh

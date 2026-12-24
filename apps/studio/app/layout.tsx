@@ -1,0 +1,161 @@
+import { ClerkProvider } from "@clerk/nextjs";
+import { auth } from "@clerk/nextjs/server";
+import type { Metadata } from "next";
+// Self-hosted fonts (no build-time Google Fonts fetch). Families are
+// referenced via CSS variables set in globals.css.
+import "@fontsource/dm-sans/400.css";
+import "@fontsource/dm-sans/500.css";
+import "@fontsource/dm-sans/600.css";
+import "@fontsource/space-grotesk/600.css";
+import "@fontsource/space-grotesk/700.css";
+import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/500.css";
+import SiteHeader from "@/components/site-header";
+import SiteFooter from "@/components/site-footer";
+import AnalyticsTracker from "@/components/analytics-client";
+import { OfflineIndicator, ToastContainer } from "@wiserfiles/ui";
+import "./globals.css";
+
+const SITE_NAME = "WiserFiles";
+const DEFAULT_SITE_URL = "http://localhost:3000";
+
+function getSiteUrl() {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL ?? DEFAULT_SITE_URL;
+  try {
+    return new URL(raw);
+  } catch {
+    return new URL(DEFAULT_SITE_URL);
+  }
+}
+
+const siteUrl = getSiteUrl();
+
+export const metadata: Metadata = {
+  metadataBase: siteUrl,
+  title: {
+    default: "WiserFiles Research Studio | Online LaTeX Editor with Live PDF Preview",
+    template: "%s | WiserFiles",
+  },
+  description:
+    "Write, compile, and collaborate on LaTeX, Python, and C++ projects with live PDF preview, version history, and AI assistance.",
+  applicationName: SITE_NAME,
+  alternates: {
+    canonical: "/research-studio",
+  },
+  keywords: [
+    "LaTeX editor",
+    "online LaTeX",
+    "LaTeX compiler",
+    "PDF preview",
+    "Overleaf alternative",
+    "GitHub LaTeX",
+    "collaborative LaTeX",
+    "research writing",
+    "WiserFiles",
+  ],
+  category: "technology",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
+  },
+  appleWebApp: {
+    capable: true,
+    title: SITE_NAME,
+    statusBarStyle: "default",
+  },
+  openGraph: {
+    type: "website",
+    url: "/research-studio",
+    siteName: SITE_NAME,
+    title: "WiserFiles Research Studio — LaTeX Editor with Live PDF Preview",
+    description:
+      "Write, compile, and collaborate on LaTeX, Python, and C++ with live PDF preview, GitHub sync, version history, and AI assistance.",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "WiserFiles Research Studio",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "WiserFiles Research Studio — LaTeX Editor with Live PDF Preview",
+    description:
+      "Write, compile, and collaborate on LaTeX, Python, and C++ with live PDF preview, GitHub sync, and AI assistance.",
+    images: ["/opengraph-image"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+};
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const { userId } = await auth();
+
+  return (
+    <html
+      lang="en"
+      data-theme="light"
+      suppressHydrationWarning
+      className="h-full antialiased"
+    >
+      <body className="min-h-full flex flex-col text-slate-900">
+        {/* Skip-to-content link for keyboard users */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-xl focus:bg-[#1e40af] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg focus:outline-none"
+        >
+          Skip to content
+        </a>
+        <ClerkProvider afterSignOutUrl="/research-studio">
+          <ToastContainer />
+          <AnalyticsTracker />
+
+          <SiteHeader userId={userId} />
+
+          <div id="main-content" className="flex w-full flex-1 flex-col">{children}</div>
+
+          <SiteFooter />
+
+          {/* Register service worker for PWA offline support */}
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `
+                if ('serviceWorker' in navigator) {
+                  window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('/sw.js').then(
+                      function(registration) {
+                        console.log('SW registered:', registration.scope);
+                      },
+                      function(err) {
+                        console.log('SW registration failed:', err);
+                      }
+                    );
+                  });
+                }
+              `,
+            }}
+          />
+        </ClerkProvider>
+        <OfflineIndicator />
+      </body>
+    </html>
+  );
+}
