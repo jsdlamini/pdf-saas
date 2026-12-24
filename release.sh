@@ -14,17 +14,20 @@ usage() {
   cat <<'EOF'
 Usage: ./release.sh [options]
 
+Builds and optionally pushes BOTH app images (tools + studio).
+
 Options:
   --mode <all|git|registry>    Release mode (default: all)
   --commit "message"           Commit message. If set, script runs git add -A + commit.
   --tag <tag>                  Image tag override. Default: short git SHA.
-  --latest                     Also push :latest tag for the same image.
+  --latest                     Also push :latest tags for the same images.
   --dry-run                    Print actions without executing write/push operations.
   -h, --help                   Show this help.
 
 Environment (.env):
-  WEB_IMAGE_REPO               Required for registry/all mode. Example: ghcr.io/acme/pdf-saas-web
-  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY  Required to build image.
+  TOOLS_IMAGE_REPO             Required for registry/all mode. Example: ghcr.io/acme/wiserfiles-tools
+  STUDIO_IMAGE_REPO            Required for registry/all mode. Example: ghcr.io/acme/wiserfiles-studio
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY  Required to build images.
 
 Examples:
   ./release.sh --mode git --commit "feat: update deploy flow"
@@ -91,7 +94,7 @@ run_cmd() {
   fi
 }
 
-echo "=== PDF SaaS Release ==="
+echo "=== PDF SaaS Release (tools + studio) ==="
 echo "Mode: $MODE"
 
 git -C "$APP_DIR" rev-parse --is-inside-work-tree >/dev/null
@@ -120,8 +123,8 @@ if [[ "$MODE" == "all" || "$MODE" == "git" ]]; then
 fi
 
 if [[ "$MODE" == "all" || "$MODE" == "registry" ]]; then
-  if [[ -z "${WEB_IMAGE_REPO:-}" ]]; then
-    echo "ERROR: WEB_IMAGE_REPO must be set in $ENV_FILE for registry/all mode." >&2
+  if [[ -z "${TOOLS_IMAGE_REPO:-}" || -z "${STUDIO_IMAGE_REPO:-}" ]]; then
+    echo "ERROR: TOOLS_IMAGE_REPO and STUDIO_IMAGE_REPO must be set in $ENV_FILE for registry/all mode." >&2
     exit 1
   fi
 
@@ -131,25 +134,42 @@ if [[ "$MODE" == "all" || "$MODE" == "registry" ]]; then
   fi
 
   FINAL_TAG="${IMAGE_TAG:-$CURRENT_SHA}"
-  IMAGE_REF="$WEB_IMAGE_REPO:$FINAL_TAG"
 
-  echo "Building image: $IMAGE_REF"
-  run_cmd "docker build -t \"$IMAGE_REF\" --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=\"$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY\" \"$APP_DIR\""
+  # Optional build-time args mirroring the compose build args.
+  BUILD_ARGS=("--build-arg" "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY")
+  [[ -n "${NEXT_PUBLIC_SITE_URL:-}" ]] && BUILD_ARGS+=("--build-arg" "NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL")
+  [[ -n "${NEXT_PUBLIC_STUDIO_URL:-}" ]] && BUILD_ARGS+=("--build-arg" "NEXT_PUBLIC_STUDIO_URL=$NEXT_PUBLIC_STUDIO_URL")
+  [[ -n "${NEXT_PUBLIC_TOOLS_URL:-}" ]] && BUILD_ARGS+=("--build-arg" "NEXT_PUBLIC_TOOLS_URL=$NEXT_PUBLIC_TOOLS_URL")
 
-  echo "Pushing image: $IMAGE_REF"
-  run_cmd "docker push \"$IMAGE_REF\""
+  for APP_NAME in tools studio; do
+    if [[ "$APP_NAME" == "tools" ]]; then
+      IMAGE_REF="$TOOLS_IMAGE_REPO:$FINAL_TAG"
+      LATEST_REF="$TOOLS_IMAGE_REPO:latest"
+      APP_BUILD_ARGS=("--build-arg" "APP=tools" "${BUILD_ARGS[@]}")
+    else
+      IMAGE_REF="$STUDIO_IMAGE_REPO:$FINAL_TAG"
+      LATEST_REF="$STUDIO_IMAGE_REPO:latest"
+      APP_BUILD_ARGS=("--build-arg" "APP=studio" "${BUILD_ARGS[@]}")
+    fi
 
-  if [[ "$PUSH_LATEST" == "true" ]]; then
-    LATEST_REF="$WEB_IMAGE_REPO:latest"
-    echo "Tagging and pushing: $LATEST_REF"
-    run_cmd "docker tag \"$IMAGE_REF\" \"$LATEST_REF\""
-    run_cmd "docker push \"$LATEST_REF\""
-  fi
+    echo "Building image: $IMAGE_REF"
+    run_cmd "docker build -t \"$IMAGE_REF\" ${APP_BUILD_ARGS[*]} \"$APP_DIR\""
+
+    echo "Pushing image: $IMAGE_REF"
+    run_cmd "docker push \"$IMAGE_REF\""
+
+    if [[ "$PUSH_LATEST" == "true" ]]; then
+      echo "Tagging and pushing: $LATEST_REF"
+      run_cmd "docker tag \"$IMAGE_REF\" \"$LATEST_REF\""
+      run_cmd "docker push \"$LATEST_REF\""
+    fi
+  done
 
   echo
   echo "Set these on the VPS for registry deploy:"
   echo "DEPLOY_MODE=registry"
-  echo "WEB_IMAGE=$IMAGE_REF"
+  echo "TOOLS_IMAGE=$TOOLS_IMAGE_REPO:$FINAL_TAG"
+  echo "STUDIO_IMAGE=$STUDIO_IMAGE_REPO:$FINAL_TAG"
 fi
 
 echo

@@ -13,3 +13,9 @@ data/postgres
 .env*
 .vscode
 *.tsbuildinfo
+__pycache__
+*.pyc
+tests
+tmp-tests
+docs
+apps/*/node_modules

@@ -9,7 +9,7 @@ DEPLOY_MODE_DEFAULT="git"
 DEPLOY_GIT_REMOTE_DEFAULT="origin"
 DEPLOY_GIT_REF_DEFAULT="main"
 
-echo "=== PDF SaaS Deploy ==="
+echo "=== PDF SaaS Deploy (tools + studio) ==="
 echo "$(date '+%Y-%m-%d %H:%M:%S') - Starting deployment..."
 
 # Load build-time environment. NEXT_PUBLIC_* values must exist at build time so
@@ -75,22 +75,22 @@ case "$DEPLOY_MODE" in
     echo "Resetting repository to $TARGET_REF"
     git -C "$APP_DIR" reset --hard "$TARGET_REF"
 
-    # Rebuild and restart from source.
+    # Rebuild and restart from source (builds the tools AND studio images).
     echo "Rebuilding and restarting containers from source..."
     docker compose -f "$COMPOSE_FILE" down 2>/dev/null || true
     docker compose -f "$COMPOSE_FILE" up -d --build
     ;;
   registry)
-    # Pull prebuilt image and start without local build.
-    if [ -z "${WEB_IMAGE:-}" ]; then
-      echo "ERROR: WEB_IMAGE must be set in $ENV_FILE when DEPLOY_MODE=registry." >&2
+    # Pull prebuilt images (tools + studio) and start without local build.
+    if [ -z "${TOOLS_IMAGE:-}" ] || [ -z "${STUDIO_IMAGE:-}" ]; then
+      echo "ERROR: TOOLS_IMAGE and STUDIO_IMAGE must be set in $ENV_FILE when DEPLOY_MODE=registry." >&2
       exit 1
     fi
 
-    echo "Pulling prebuilt image: $WEB_IMAGE"
-    docker compose -f "$COMPOSE_FILE" pull web
+    echo "Pulling prebuilt images: $TOOLS_IMAGE, $STUDIO_IMAGE"
+    docker compose -f "$COMPOSE_FILE" pull tools web
 
-    echo "Restarting containers from registry image..."
+    echo "Restarting containers from registry images..."
     docker compose -f "$COMPOSE_FILE" down 2>/dev/null || true
     docker compose -f "$COMPOSE_FILE" up -d
     ;;
