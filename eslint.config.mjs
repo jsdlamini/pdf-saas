@@ -14,13 +14,22 @@ const eslintConfig = defineConfig([
       "no-empty-function": "error",
     },
   },
-  // Override default ignores of eslint-config-next.
+  // Flat config does not ignore anything by default; these keep the lint
+  // scope to source files.
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Monorepo additions:
+    "**/node_modules/**",
+    "**/.next/**",
+    "**/out/**",
+    "test-results/**",
+    "playwright-report/**",
+    "coverage/**",
+    "**/*.min.js",
   ]),
 ]);
 

@@ -7,13 +7,13 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @wiserfiles/tools",
-    "dev:tools": "npm run dev -w @wiserfiles/tools",
-    "dev:studio": "npm run dev -w @wiserfiles/studio",
-    "build": "npm run build -ws --if-present",
-    "lint": "eslint .",
-    "test": "npm run test -ws --if-present",
-    "typecheck": "npm run typecheck -ws --if-present"
+    "dev": "npm run dev --workspace @wiserfiles/tools",
+    "dev:tools": "npm run dev --workspace @wiserfiles/tools",
+    "dev:studio": "npm run dev --workspace @wiserfiles/studio",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
   },
   "devDependencies": {
     "@clerk/testing": "^2.2.28",

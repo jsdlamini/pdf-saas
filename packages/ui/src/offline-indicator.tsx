@@ -3,13 +3,16 @@
 import { useEffect, useState } from "react";
 
 export default function OfflineIndicator() {
-  const [offline, setOffline] = useState(false);
-  const [show, setShow] = useState(false);
+  // Read the initial connection state lazily (SSR-safe) instead of syncing it
+  // via setState inside the effect.
+  const [offline, setOffline] = useState(
+    () => typeof navigator === "undefined" || !navigator.onLine
+  );
+  const [show, setShow] = useState(
+    () => typeof navigator === "undefined" || !navigator.onLine
+  );
 
   useEffect(() => {
-    setOffline(!navigator.onLine);
-    setShow(!navigator.onLine);
-
     const goOffline = () => { setOffline(true); setShow(true); };
     const goOnline = () => { setOffline(false); setTimeout(() => setShow(false), 3000); };
 

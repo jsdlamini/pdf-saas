@@ -6,6 +6,14 @@ import { config as loadEnv } from "dotenv";
 loadEnv({ path: ".env.local" });
 loadEnv();
 
+// The repo is an npm-workspaces monorepo with two Next.js apps. Playwright
+// runs one app's dev server per invocation; pick the app with PLAYWRIGHT_APP
+// (tools | studio, default tools):
+//   npx playwright test tests/redact-pixel.spec.ts
+//   PLAYWRIGHT_APP=studio npx playwright test tests/studio-editor.spec.ts
+const app = process.env.PLAYWRIGHT_APP || "tools";
+const workspace = app === "studio" ? "@wiserfiles/studio" : "@wiserfiles/tools";
+
 export default defineConfig({
   testDir: "./tests",
   testMatch: /.*\.spec\.ts/,
@@ -21,7 +29,7 @@ export default defineConfig({
     headless: true,
   },
   webServer: {
-    command: "npm run dev",
+    command: `npm run dev --workspace ${workspace}`,
     url: "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 180_000,
