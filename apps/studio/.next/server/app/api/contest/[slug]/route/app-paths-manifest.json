@@ -1,0 +1,3 @@
+{
+  "/api/contest/[slug]/route": "app/api/contest/[slug]/route.js"
+}

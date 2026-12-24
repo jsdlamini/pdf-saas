@@ -1,0 +1,3 @@
+module.exports=[159297,a=>{"use strict";var b=a.i(907997);a.s(["default",0,function({children:a}){return(0,b.jsx)(b.Fragment,{children:a})},"metadata",0,{title:"Dashboard",description:"Analytics, user management, and marketing tools for the WiserFiles workspace.",alternates:{canonical:"/dashboard"}}])},321478,a=>{a.n(a.i(159297))}];
+
+//# sourceMappingURL=apps_studio_app_dashboard_layout_tsx_1jzb3xh._.js.map

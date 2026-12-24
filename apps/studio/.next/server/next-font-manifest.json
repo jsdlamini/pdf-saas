@@ -1,0 +1,15 @@
+{
+  "app": {
+    "[project]/apps/studio/app/_not-found/page": [],
+    "[project]/apps/studio/app/contest/[slug]/page": [],
+    "[project]/apps/studio/app/course/[courseId]/page": [],
+    "[project]/apps/studio/app/dashboard/page": [],
+    "[project]/apps/studio/app/history/page": [],
+    "[project]/apps/studio/app/join/page": [],
+    "[project]/apps/studio/app/online/[slug]/page": [],
+    "[project]/apps/studio/app/research-studio/page": []
+  },
+  "appUsingSizeAdjust": true,
+  "pages": {},
+  "pagesUsingSizeAdjust": false
+}
