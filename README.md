@@ -1,10 +1,25 @@
-# WiserFiles (PDF SaaS Tool Suite)
+# WiserFiles (PDF SaaS Tool Suite + Research Studio)
 
-WiserFiles is a Next.js App Router project that exposes a full iLovePDF-style tool directory with per-tool workspaces.
+WiserFiles is an npm-workspaces monorepo with two independently deployable
+Next.js (App Router) apps and shared packages:
+
+```
+pdf-saas/
+├── apps/
+│   ├── tools/      # PDF tools directory (iLovePDF-style, ~30 tools)
+│   └── studio/     # Research Studio (LaTeX/Python/C++ editor, courses, groups)
+└── packages/
+    ├── shared/     # shared lib (utils, tools registry, pdf transforms, ...)
+    └── ui/         # shadcn/ui (Base UI) primitives + shared React chrome
+```
+
+Both apps keep Clerk authentication (provider + middleware + env wiring) and
+deploy as separate Docker images (`wiserfiles-tools`, `wiserfiles-studio`) from
+the one root `Dockerfile` via `--build-arg APP=tools|studio`.
 
 ## Included tool functions
 
-The dashboard includes all major expected PDF workflow functions in one searchable interface:
+The tools app (`apps/tools`) includes all major expected PDF workflow functions in one searchable interface:
 
 - Organize: Merge PDF, Split PDF, Organize PDF, Rotate PDF, Remove Pages, Extract Pages
 - Optimize: Compress PDF, Repair PDF, OCR PDF, PDF to PDF-A
@@ -23,22 +38,32 @@ The dashboard includes all major expected PDF workflow functions in one searchab
 
 ```bash
 npm install
-npm run dev
+npm run dev          # tools app on http://localhost:3000
+npm run dev:studio   # studio app on http://localhost:3000 (one at a time)
 ```
 
-Open http://localhost:3000.
+Per-app commands:
+
+```bash
+npm run dev --workspace @wiserfiles/tools
+npm run dev --workspace @wiserfiles/studio
+npm run build --workspace @wiserfiles/studio
+npm run test --workspace @wiserfiles/studio
+```
 
 ## Quality checks
 
 ```bash
-npm run lint
-npm run build
+npm run lint        # backend surface per workspace (app/api + lib, packages/src)
+npm run test        # vitest across all workspaces (studio DB tests skip without DATABASE_URL)
+npm run typecheck   # tsc --noEmit per workspace
+npm run build       # production next build for both apps
 ```
 
 ## OCR requirements
 
-- The OCR route depends on OCRmyPDF plus `tesseract-ocr`, `ghostscript`, and `qpdf` on the server.
-- The provided Dockerfile installs those packages for the production container.
+- The OCR route (`apps/tools/app/api/ocr-pdf`) depends on OCRmyPDF plus `tesseract-ocr`, `ghostscript`, and `qpdf` on the server.
+- The provided Dockerfile installs those packages for the tools image.
 - The UI currently exposes English, German, French, Spanish, Italian, Portuguese, Dutch, and Polish OCR profiles and passes the selected language to OCRmyPDF with `-l`.
 - OCR uploads larger than 1 GB are rejected in the UI before processing and by the API route as a server-side backstop.
 
@@ -48,7 +73,7 @@ npm run build
 - The compile route attempts `tlmgr` auto-install for missing `.sty` dependencies; on Debian/Ubuntu it detects TeX Live year mismatch and retries with the matching historic TeX Live repository (for example `.../texlive/2023/tlnet-final`).
 - If `tlmgr` still fails, it tries an `apt-get` install using known package mappings (for example `siunitx.sty` -> `texlive-science`) and retries compile.
 - `apt-get` auto-install is attempted only when the server process runs as root (common in containers). If the process is non-root, `apt-get` fallback is skipped and the response includes the exact reason plus a manual install hint.
-- The provided Dockerfile installs `texlive-extra-utils` (for `texliveonfly`), `latexmk`, `texlive-latex-base`, `texlive-latex-recommended`, and `texlive-fonts-recommended`.
+- The provided Dockerfile installs the TeX Live collection set, `latexmk`, `biber`, and `pandoc` in the studio image.
 - For local (non-Docker) development on Debian/Ubuntu, install:
 
 ```bash
@@ -79,9 +104,10 @@ DEEPSEEK_API_URL=https://api.deepseek.com/chat/completions
 
 ### Docker Compose env wiring
 
-- `docker-compose.yml` forwards DeepSeek vars into the `web` service using `${...}` substitution.
+- `docker-compose.yml` forwards DeepSeek vars into the `web` (studio) service using `${...}` substitution.
 - `docker-compose.yml` also builds `DATABASE_URL` from `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`, and targets the in-stack `db` service (`@db:5432`) for portability.
-- `web` supports both local build and prebuilt image flows via `WEB_IMAGE`.
+- The stack runs three app services: `tools` (PDF tools, port 3000, no DB), `web` (studio, port 3001, owns the DB), and `sandbox` (user code runner, reuses the studio image).
+- `tools` and `web` support both local build and prebuilt image flows via `TOOLS_IMAGE` / `STUDIO_IMAGE`.
 - Create a root `.env` file (gitignored) before `docker compose up`.
 - A template is provided at `env.compose.example`:
 
@@ -102,8 +128,8 @@ DEEPSEEK_API_KEY=your_key docker compose up -d --build
 
 Use `deploy.sh` with one of two modes:
 
-- `DEPLOY_MODE=git` (default): server pulls `origin/main`, then runs `docker compose up -d --build`.
-- `DEPLOY_MODE=registry`: server pulls prebuilt `WEB_IMAGE`, then runs `docker compose up -d` without building.
+- `DEPLOY_MODE=git` (default): server pulls `origin/main`, then runs `docker compose up -d --build` (builds both app images).
+- `DEPLOY_MODE=registry`: server pulls prebuilt `TOOLS_IMAGE` + `STUDIO_IMAGE`, then runs `docker compose up -d` without building.
 
 Optional git pinning variables for `DEPLOY_MODE=git`:
 
@@ -127,22 +153,27 @@ cd /var/www/pdf-saas
 ./deploy.sh
 ```
 
-#### 2) Registry-based deploy (push image first, then deploy)
+#### 2) Registry-based deploy (push images first, then deploy)
 
 Build and push from CI or local machine:
 
 ```bash
-docker build -t ghcr.io/your-org/pdf-saas-web:main \
+docker build --build-arg APP=tools \
 	--build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_publishable_key \
-	.
-docker push ghcr.io/your-org/pdf-saas-web:main
+	-t ghcr.io/your-org/wiserfiles-tools:main .
+docker build --build-arg APP=studio \
+	--build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=your_publishable_key \
+	-t ghcr.io/your-org/wiserfiles-studio:main .
+docker push ghcr.io/your-org/wiserfiles-tools:main
+docker push ghcr.io/your-org/wiserfiles-studio:main
 ```
 
 On the VPS `.env`:
 
 ```bash
 DEPLOY_MODE=registry
-WEB_IMAGE=ghcr.io/your-org/pdf-saas-web:main
+TOOLS_IMAGE=ghcr.io/your-org/wiserfiles-tools:main
+STUDIO_IMAGE=ghcr.io/your-org/wiserfiles-studio:main
 ```
 
 Then deploy:
@@ -154,11 +185,11 @@ cd /var/www/pdf-saas
 
 ### Local release helper
 
-Use `release.sh` on your local machine to automate commit/push and registry publishing.
+Use `release.sh` on your local machine to automate commit/push and registry publishing of BOTH images.
 
 Prepare `.env` locally with:
 
-- `WEB_IMAGE_REPO` (for registry/all mode), for example `ghcr.io/your-org/pdf-saas-web`
+- `TOOLS_IMAGE_REPO` + `STUDIO_IMAGE_REPO` (for registry/all mode), for example `ghcr.io/your-org/wiserfiles-tools` / `ghcr.io/your-org/wiserfiles-studio`
 - `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (required for image build arg)
 
 Examples:
@@ -167,10 +198,10 @@ Examples:
 # Commit + push git only
 ./release.sh --mode git --commit "feat: improve deploy flow"
 
-# Build + push image only (tag defaults to current short git SHA)
+# Build + push both images (tag defaults to current short git SHA)
 ./release.sh --mode registry
 
-# Commit + push git + build/push image + latest tag
+# Commit + push git + build/push both images + latest tags
 ./release.sh --mode all --commit "chore: release" --latest
 ```
 
@@ -178,7 +209,8 @@ After a registry release, set on VPS:
 
 ```bash
 DEPLOY_MODE=registry
-WEB_IMAGE=ghcr.io/your-org/pdf-saas-web:<tag>
+TOOLS_IMAGE=ghcr.io/your-org/wiserfiles-tools:<tag>
+STUDIO_IMAGE=ghcr.io/your-org/wiserfiles-studio:<tag>
 ```
 
 After a git release, you can optionally pin deploy to a specific commit:
@@ -190,7 +222,7 @@ DEPLOY_GIT_REF=<commit-sha-or-tag>
 
 ### One-command release-to-live helper
 
-Use `ship.sh` on your local machine to optionally publish an image and then deploy it to VPS over SSH in one command.
+Use `ship.sh` on your local machine to optionally publish both images and then deploy them to VPS over SSH in one command.
 
 Optional local `.env` defaults for this helper:
 
@@ -203,19 +235,17 @@ Common usage:
 
 ```bash
 # Commit + push + publish + deploy in one command
-./ship.sh --commit "chore: release" --publish
+./ship.sh --commit "chore: release" --publish --tag main
 
 # Strict commit mode: fail if there are no local changes
-./ship.sh --commit-all "chore: release" --publish
+./ship.sh --commit-all "chore: release" --publish --tag main
 
-# Publish image (tag defaults to current short git SHA), then deploy that tag
+# Publish both images (tag defaults to current short git SHA), then deploy that tag
 ./ship.sh --publish
 
-# Publish and deploy an explicit tag
-./ship.sh --publish --tag main
-
-# Deploy an already-pushed image directly
-./ship.sh --image ghcr.io/your-org/pdf-saas-web:abc1234
+# Deploy already-pushed images directly
+./ship.sh --tools-image ghcr.io/your-org/wiserfiles-tools:abc1234 \
+          --studio-image ghcr.io/your-org/wiserfiles-studio:abc1234
 ```
 
 Commit policy options:
@@ -226,7 +256,7 @@ Commit policy options:
 What `ship.sh` does remotely:
 
 - Updates VPS `.env` with `DEPLOY_MODE=registry`
-- Updates VPS `.env` with `WEB_IMAGE=<your image>`
+- Updates VPS `.env` with `TOOLS_IMAGE=<image>` + `STUDIO_IMAGE=<image>`
 - Runs `./deploy.sh`
 
 ### Docker data persistence
@@ -237,12 +267,10 @@ What `ship.sh` does remotely:
 
 ### LaTeX packages in container
 
-- The `web` image installs LaTeX toolchain packages during build, including:
-	- `latexmk`
-	- `texlive-latex-base`
-	- `texlive-latex-recommended`
-	- `texlive-fonts-recommended`
-- Additional support packages are also installed (`texlive-extra-utils`, `texlive-science`).
+- The studio image installs the LaTeX toolchain during build, including:
+	- `latexmk`, `biber`, `pandoc`
+	- the `texlive-latex-*`, `texlive-fonts-*`, `texlive-science`, `texlive-publishers`, `texlive-pictures`, `texlive-bibtex-extra` collections
+- Additional support packages are also installed (`texlive-extra-utils`).
 
 ## Notes
 
