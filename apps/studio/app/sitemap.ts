@@ -20,7 +20,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const staticPages: MetadataRoute.Sitemap = [
     {
-      url: `${siteUrl}/research-studio`,
+      url: siteUrl,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 1,

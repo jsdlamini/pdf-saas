@@ -27,7 +27,7 @@ export default function SiteHeader({ userId }: { userId: string | null }) {
     return () => { cancelled = true; };
   }, [userId]);
 
-  if (pathname.startsWith("/research-studio")) return null;
+  if (pathname === "/" || pathname.startsWith("/research-studio")) return null;
 
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--border)] bg-[var(--surface)]">

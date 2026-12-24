@@ -1,6 +1,5 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
-import { hasClerkQueryParams } from "@/lib/clerk-query-params";
 
 const PUBLIC_PATHS = [
   "/research-studio",
@@ -9,18 +8,18 @@ const PUBLIC_PATHS = [
   "/join",
 ];
 
-export default clerkMiddleware(async (auth, req) => {
+export default clerkMiddleware(async (_auth, req) => {
   const path = req.nextUrl.pathname;
 
-  // The studio app has no homepage: `/` goes straight to Research Studio.
-  // Requests carrying Clerk's own query params (sign-in/sign-up handshake,
-  // OAuth or email-link return, session sync) are left alone so Clerk's auth
-  // flows can complete.
+  // The studio homepage lives at `/` itself. Rewrite `/` to the Research
+  // Studio route so the address bar stays `/` while the `/research-studio`
+  // content is served — for both signed-in and signed-out visitors. The
+  // rewrite preserves the original query string, so Clerk's own handshake
+  // params (sign-in/sign-up return, OAuth/email-link, session sync) survive.
   if (path === "/") {
-    const { userId } = await auth();
-    if (!userId && !hasClerkQueryParams(req.nextUrl.searchParams)) {
-      return NextResponse.redirect(new URL("/research-studio", req.url));
-    }
+    const url = req.nextUrl.clone();
+    url.pathname = "/research-studio";
+    return NextResponse.rewrite(url);
   }
 
   if (PUBLIC_PATHS.some((p) => path === p || path.startsWith(p))) {
