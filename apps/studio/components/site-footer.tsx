@@ -10,7 +10,7 @@ import { toolsHref } from "@/app/tools-links";
 // Links to the tools app (marketing pages, tool pages) go cross-app.
 export default function SiteFooter() {
   const pathname = usePathname();
-  if (pathname.startsWith("/research-studio") || pathname.startsWith("/dashboard")) {
+  if (pathname === "/" || pathname.startsWith("/research-studio") || pathname.startsWith("/dashboard")) {
     return null;
   }
 

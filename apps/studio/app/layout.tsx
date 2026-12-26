@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     "Write, compile, and collaborate on LaTeX, Python, and C++ projects with live PDF preview, version history, and AI assistance.",
   applicationName: SITE_NAME,
   alternates: {
-    canonical: "/research-studio",
+    canonical: "/",
   },
   keywords: [
     "LaTeX editor",
@@ -68,7 +68,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    url: "/research-studio",
+    url: "/",
     siteName: SITE_NAME,
     title: "WiserFiles Research Studio — LaTeX Editor with Live PDF Preview",
     description:
@@ -124,7 +124,7 @@ export default async function RootLayout({
         >
           Skip to content
         </a>
-        <ClerkProvider afterSignOutUrl="/research-studio">
+        <ClerkProvider afterSignOutUrl="/">
           <ToastContainer />
           <AnalyticsTracker />
 

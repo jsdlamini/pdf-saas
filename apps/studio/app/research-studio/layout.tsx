@@ -4,7 +4,7 @@ export const metadata: Metadata = {
   title: "Research Studio",
   description:
     "Write, compile, and collaborate on LaTeX, Python, and C++ projects with live PDF preview, version history, and AI assistance.",
-  alternates: { canonical: "/research-studio" },
+  alternates: { canonical: "/" },
   keywords: [
     "LaTeX editor",
     "online LaTeX",
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     type: "website",
-    url: "/research-studio",
+    url: "/",
     title: "Research Studio — LaTeX Editor with Live PDF Preview | WiserFiles",
     description:
       "Write, compile, and collaborate on LaTeX, Python, and C++ with live PDF preview, GitHub sync, version history, and AI assistance.",

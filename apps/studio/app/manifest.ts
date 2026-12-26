@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Research Studio",
     description:
       "Write, compile, and collaborate on LaTeX, Python, and C++ projects with live PDF preview, version history, and AI assistance.",
-    start_url: "/research-studio",
+    start_url: "/",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#0f766e",
