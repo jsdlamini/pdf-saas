@@ -1964,7 +1964,7 @@ export default function ResearchStudioPage() {
 
   // Collaboration presence: broadcast my cursor and fetch collaborators' cursors.
   useEffect(() => {
-    if (!activeProjectId) return;
+    if (!activeProjectId || !userId) return;
 
     const color = userId
       ? `hsl(${(hashString(userId) * 137) % 360}, 70%, 60%)`
@@ -2008,7 +2008,7 @@ export default function ResearchStudioPage() {
   const collabPostTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (!activeProjectId || applyingRemoteRef.current || currentAccessLevel === "read") return;
+    if (!activeProjectId || !userId || applyingRemoteRef.current || currentAccessLevel === "read") return;
     if (collabPostTimerRef.current) clearTimeout(collabPostTimerRef.current);
     collabPostTimerRef.current = setTimeout(async () => {
       collabPostTimerRef.current = null;
@@ -2036,7 +2036,7 @@ export default function ResearchStudioPage() {
   }, [activeSource, userId, activeProjectId, selectedPath]);
 
   useEffect(() => {
-    if (!activeProjectId) return;
+    if (!activeProjectId || !userId) return;
 
     const pullRemote = async () => {
       if (collabPostTimerRef.current) return;
@@ -7034,8 +7034,8 @@ export default function ResearchStudioPage() {
                     <div className="flex flex-col items-center gap-3 py-10 text-center">
                       <p className="text-sm text-muted-foreground">Sign in to compete in contests and climb the leaderboard.</p>
                       <div className="flex gap-2">
-                        <SignInButton mode="modal"><Button>Sign in</Button></SignInButton>
-                        <SignUpButton mode="modal"><Button variant="outline">Register</Button></SignUpButton>
+                        <SignInButton mode="redirect"><Button>Sign in</Button></SignInButton>
+                        <SignUpButton mode="redirect"><Button variant="outline">Register</Button></SignUpButton>
                       </div>
                     </div>
                   ) : (
@@ -7470,7 +7470,7 @@ export default function ResearchStudioPage() {
             {!isSignedIn ? (
               <div className="studio-hero-auth">
                 <span>Sign in to sync your projects across devices.</span>
-                <SignInButton mode="modal">
+                <SignInButton mode="redirect">
                   <button type="button" className="studio-btn studio-btn-primary">Sign in</button>
                 </SignInButton>
               </div>
@@ -7850,7 +7850,7 @@ export default function ResearchStudioPage() {
                     <rect x="5" y="9" width="10" height="8" rx="1.5" />
                     <path d="M7 9V6a3 3 0 0 1 6 0v3" strokeLinecap="round" />
                   </svg>
-                  <SignInButton mode="modal">
+                  <SignInButton mode="redirect">
                     <button type="button" className="studio-groups-signin">Sign in to join a practical group.</button>
                   </SignInButton>
                 </div>
