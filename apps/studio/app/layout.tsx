@@ -1,6 +1,7 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
+import Script from "next/script";
 // Self-hosted fonts (no build-time Google Fonts fetch). Families are
 // referenced via CSS variables set in globals.css.
 import "@fontsource/dm-sans/400.css";
@@ -116,6 +117,19 @@ export default async function RootLayout({
       suppressHydrationWarning
       className="h-full antialiased"
     >
+      {/* Force navigator.onLine to true before Clerk's SDK initializes. The
+          browser can report navigator.onLine === false even with a working
+          network (verified on affected clients), which makes clerk.browser.js
+          skip all network requests and the sign-in/register buttons do nothing.
+          Real offline detection lives in the fetch-based OfflineIndicator. */}
+      <Script id="force-navigator-online" strategy="beforeInteractive">
+        {`try {
+  Object.defineProperty(Navigator.prototype, 'onLine', { get: () => true, configurable: true });
+} catch (e) {}
+try {
+  Object.defineProperty(window.navigator, 'onLine', { get: () => true, configurable: true });
+} catch (e) {}`}
+      </Script>
       <body className="min-h-full flex flex-col text-slate-900">
         {/* Skip-to-content link for keyboard users */}
         <a
